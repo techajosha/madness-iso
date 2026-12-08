@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Madness">
+<meta name="theme-color" content="#ece8df">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Madness — Iso 3D (iso2)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ece8df; font-family: 'Courier New', monospace; user-select: none; }
+  canvas { display: block; cursor: crosshair; }
+  #title { position: fixed; top: 20px; left: 24px; color: #51565b; font-size: 18px; letter-spacing: 2px; font-weight: bold; pointer-events: none; }
+  #hud   { position: fixed; top: 46px; left: 24px; color: #80868b; font-size: 12px; letter-spacing: 1px; pointer-events: none; }
+  #help  { white-space: nowrap; position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); text-align: center; line-height: 17px; color: #9aa0a4; font-size: 11px; letter-spacing: 1px; pointer-events: none; }
+  #help b { color: #70767b; }
+  #fps   { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); display: none; padding: 2px 8px; white-space: nowrap; font-size: 10px; font-weight: bold;
+           color: #51565b; background: rgba(236,232,223,0.85); border: 1px solid #b4b8ba; z-index: 7; }   /* fps.js */
+  #err   { position: fixed; inset: 0; display: none; place-items: center; color: #ca5a4e; font-size: 14px; text-align: center; padding: 40px; }
+
+  /* ── game HUD (spec-sheet styling) ── */
+  .ui { position: fixed; pointer-events: none; color: #51565b; letter-spacing: 1px; }
+  #bars { left: 24px; bottom: 66px; width: 240px; font-size: 11px; font-weight: bold; }
+  .bar { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .bar span { width: 30px; }
+  .track { flex: 1; height: 10px; border: 2px solid #51565b; background: #e2ded4; }
+  .fill { height: 100%; width: 100%; }
+  #hp-fill { background: #ca5a4e; } #hlm-fill { background: #9aa0a4; } #arm-fill { background: #6f8fb8; }
+  #mcombo { display: flex; gap: 6px; height: 12px; margin-bottom: 4px; }
+  #mcombo i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #b4b8ba; opacity: 0.6; }
+  #mcombo i.off { display: none; }
+  #mcombo i.on { border-color: #51565b; opacity: 1; }
+  #mcombo i.on.c0 { background: #d9b44a; } #mcombo i.on.c1 { background: #d98a3a; } #mcombo i.on.c2 { background: #ca5a4e; }
+  #weapons { right: 24px; bottom: 66px; display: flex; gap: 8px; font-size: 11px; }
+  .slot { min-width: 128px; white-space: nowrap; padding: 6px 8px; border: 2px solid #b4b8ba; color: #9aa0a4; background: rgba(236,232,223,0.8); }
+  .slot b { display: block; font-size: 12px; }
+  .slot.on { border-color: #51565b; color: #51565b; }
+  .slot.empty i { color: #ca5a4e; }
+  .slot i { font-style: normal; }
+  /* slots by class (loadout.js); a gun that isn't one of the 2D three gets its accent as a thick left edge */
+  .slot.acc { border-left-width: 6px; }
+  .slot.none { border-style: dashed; }
+  #slot-knife { min-width: 0; }   /* the knife (5): always carried, outside the four gun slots */
+  .slot s { display: block; height: 3px; margin-top: 4px; background: #d8d4ca; }
+  .slot s u { display: block; height: 100%; width: 0; background: currentColor; }
+  #nades { min-width: 150px; margin-right: 10px; }
+  #nades i em { font-style: normal; color: #b4b8ba; }
+  #nades i em.sel { color: inherit; text-decoration: underline; }
+  #prompt { bottom: 146px; right: 24px; display: none; padding: 4px 10px; border: 2px solid #51565b; background: rgba(236,232,223,0.9); font-size: 12px; font-weight: bold; }
+  #prompt.no { border-color: #b4b8ba; color: #9aa0a4; }
+  /* a body's kit while you kneel by it (loot.js): one row per item, ruined ones struck out */
+  #loot { bottom: 146px; right: 24px; display: none; min-width: 330px; padding: 8px 10px; border: 2px solid #51565b; background: rgba(236,232,223,0.94); font-size: 11px; pointer-events: auto; }
+  #loot b { display: block; font-size: 12px; margin-bottom: 6px; }
+  #loot .r { display: grid; grid-template-columns: 16px 74px 1fr auto; gap: 8px; padding: 3px 4px; cursor: pointer; white-space: nowrap; }
+  #loot .r:hover { background: #e2ded4; }
+  #loot .r u { text-decoration: none; color: #9aa0a4; }
+  #loot .r i { font-style: normal; }
+  #loot .r.x { cursor: default; color: #b4b8ba; }
+  #loot .r em { font-style: normal; color: #ca5a4e; }
+  #loot .r.busy { background: #e2ded4; }
+  #loot small { display: block; margin-top: 6px; color: #9aa0a4; }
+  #whiteout { position: fixed; inset: 0; background: #fffdf6; opacity: 0; pointer-events: none; }
+  #stats { top: 20px; right: 24px; text-align: right; font-size: 14px; font-weight: bold; line-height: 1.5; }
+  #combo { top: 70px; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: bold; color: #ca5a4e; }
+  #banner { top: 34%; left: 50%; transform: translate(-50%, -50%); text-align: center; display: none; }
+  #banner-big { font-size: 40px; font-weight: bold; letter-spacing: 6px; }
+  #banner-small { font-size: 14px; color: #80868b; margin-top: 6px; }
+  #death { inset: 0; display: none; place-items: center; background: rgba(236,232,223,0.55); text-align: center; }
+  #death h2 { font-size: 46px; letter-spacing: 8px; color: #ca5a4e; }
+  #death p { margin-top: 10px; font-size: 14px; }
+  #death small { display: block; margin-top: 16px; color: #80868b; font-size: 12px; }
+  #carui { bottom: 132px; left: 50%; transform: translateX(-50%); display: none; text-align: center; font-size: 12px; line-height: 1.4;
+           white-space: nowrap; padding: 4px 12px; border: 2px solid #51565b; background: rgba(236,232,223,0.8); }
+  #carui b { font-size: 15px; } #carui small { font-size: 10px; color: #80868b; }
+  /* takedown prompt over the enemy you'd take down (takedown.js) */
+  #takedown { display: none; transform: translate(-50%, -100%); white-space: nowrap; padding: 3px 7px; font-size: 11px; font-weight: bold;
+              border: 2px solid #51565b; background: rgba(236,232,223,0.9); }
+  #takedown.grab { color: #ca5a4e; border-color: #ca5a4e; }
+  /* the aim lock's reticle on the body under the mouse (aimlock.js) */
+  #reticle { display: none; width: 0; height: 0; pointer-events: none; }
+  #reticle i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid #51565b; border-radius: 50%;
+               box-shadow: 0 0 0 1px rgba(236,232,223,0.8); }
+  #reticle i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 4px; height: 4px; border-radius: 50%; background: #51565b; }
+  #reticle b { position: absolute; left: 13px; top: -21px; font-size: 10px; letter-spacing: 1px; padding: 1px 4px; white-space: nowrap;
+               color: #51565b; border: 2px solid #51565b; background: rgba(236,232,223,0.9); }
+  #reticle.head i, #reticle.head b { border-color: #ca5a4e; color: #ca5a4e; }
+  #reticle.head i::after { background: #ca5a4e; }
+  #reticle.edge i { opacity: 0.6; }
+</style>
+</head>
+<body>
+<div id="title">MADNESS · ISO 3D</div>
+<div id="hud"></div>
+<div id="whiteout"></div>
+<div id="help">
+  <b>WASD</b> move · <b>Shift</b> sprint · <b>Space</b> climb / hop / dodge · <b>C</b> crouch · <b>Z</b> prone ·
+  <b>Click</b> shoot (bow: hold to draw) · <b>Right-click</b> melee combo<br>
+  <b>1-4</b> weapon · <b>5</b> knife · <b>T</b> pick up / search / grab · <b>X</b> fire mode · <b>G</b> grenade (hold: cook) · <b>H</b> frag / flash · <b>`</b> armory · <b>R</b> guard / parry<br>
+  <b>B</b> body style · <b>Q / E</b> rotate view · <b>V</b> 2:1 vs true iso · <b>Scroll</b> zoom · <b>F</b> first person / get in a car · hold <b>Right-click</b>: power
+</div>
+
+<div id="bars" class="ui">
+  <div id="mcombo"><i></i><i></i><i></i></div>
+  <div class="bar"><span>HP</span><div class="track"><div id="hp-fill" class="fill"></div></div></div>
+  <div class="bar" id="hlm-row"><span>HLM</span><div class="track"><div id="hlm-fill" class="fill"></div></div></div>
+  <div class="bar" id="arm-row"><span>ARM</span><div class="track"><div id="arm-fill" class="fill"></div></div></div>
+</div>
+<div id="weapons" class="ui">
+  <div class="slot" id="nades"><b>G GRENADE</b><i></i><s><u></u></s></div>
+  <div class="slot" id="slot-0"><b>1 HANDGUN</b><i></i><s><u></u></s></div>
+  <div class="slot" id="slot-1"><b>2 SHOTGUN</b><i></i><s><u></u></s></div>
+  <div class="slot" id="slot-2"><b>3 SMG / RIFLE</b><i></i><s><u></u></s></div>
+  <div class="slot none" id="slot-3"><b>4 HEAVY</b><i></i><s><u></u></s></div>
+  <div class="slot" id="slot-knife"><b>5 KNIFE</b></div>
+</div>
+<div id="prompt" class="ui"></div>
+<div id="loot" class="ui"><b></b><div></div><small>1–9 take · T / Esc / move: get up</small></div>
+<div id="takedown" class="ui"></div>
+<div id="reticle" class="ui"><i></i><b></b></div>
+<div id="stats" class="ui"><div id="score"></div><div id="wave"></div></div>
+<div id="combo" class="ui"></div>
+<div id="banner" class="ui"><div id="banner-big"></div><div id="banner-small"></div></div>
+<div id="carui" class="ui"></div>
+<div id="death" class="ui"><div><h2>YOU DIED</h2><p id="death-stats"></p><small>R — restart</small></div></div>
+<div id="err">Three.js failed to load (js/lib/three.min.js).</div>
+
+<script src="js/lib/three.min.js"></script>
+<script>if (!window.THREE) document.getElementById('err').style.display = 'grid';</script>
+<script src="game.6c9db84b00.js"></script>
+<script>
+window.__BUILD = "3f60c6e · 2026-12-09";
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => {
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; }
+    const b = document.createElement('div'); b.id = 'update';
+    b.textContent = 'NEW VERSION · TAP TO LOAD';
+    b.style.cssText = 'position:fixed;z-index:30;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:8px 14px;' +
+      'border:2px solid #51565b;background:#ece8df;color:#51565b;font:bold 12px Courier New,monospace;letter-spacing:1px';
+    b.addEventListener('click', () => location.reload()); b.addEventListener('touchend', () => location.reload());
+    document.body.appendChild(b);
+  });
+  navigator.serviceWorker.register('sw.js');
+});
+</script>
+</body>
+</html>
