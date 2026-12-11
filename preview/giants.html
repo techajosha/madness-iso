@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Giants — Dokkaebi (DEV) preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ece8df; font-family: 'Courier New', monospace; }
+  canvas { display: block; }
+  #frame { position: fixed; inset: 14px; pointer-events: none; z-index: 5; }
+  .bracket { position: absolute; width: 46px; height: 46px; border: 2px solid #9aa0a4; }
+  .bracket.tl { top: 0; left: 0; border-right: none; border-bottom: none; }
+  .bracket.tr { top: 0; right: 0; border-left: none; border-bottom: none; }
+  .bracket.bl { bottom: 0; left: 0; border-right: none; border-top: none; }
+  .bracket.br { bottom: 0; right: 0; border-left: none; border-top: none; }
+  #title { position: fixed; top: 26px; left: 42px; z-index: 6; pointer-events: none; }
+  #title h1 { color: #51565b; font-size: 30px; letter-spacing: 2px; font-weight: bold; }
+  #title .bar { display: inline-block; margin-left: 14px; padding-left: 14px; border-left: 2px solid #b4b8ba; color: #80868b; font-size: 14px; letter-spacing: 1px; }
+  #keys { position: fixed; top: 78px; left: 44px; z-index: 6; color: #80868b; font-size: 12px; letter-spacing: 1px; }
+  #labels { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+  .gl { position: absolute; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; color: #51565b; font-size: 12px; font-weight: bold; letter-spacing: 1px; }
+  .gl i { font-style: normal; display: inline-block; min-width: 16px; margin-right: 5px; padding: 0 3px; border: 1px solid #9aa0a4; color: #70767b; }
+  .gl small { display: block; color: #80868b; font-weight: normal; font-size: 11px; }
+  .gl.scale { color: #70767b; font-weight: normal; }
+  #card { position: fixed; right: 42px; top: 90px; width: 330px; z-index: 6; display: none; background: rgba(236,232,223,0.92);
+          border-left: 4px solid #ffa53c; padding: 12px 14px; color: #51565b; }
+  #card h2 { font-size: 17px; letter-spacing: 1px; }
+  #card p { font-size: 12px; line-height: 1.5; margin: 10px 0; }
+  #card table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  #card td { padding: 4px 0; border-top: 1px solid #d3d0c7; vertical-align: top; }
+  #card td:first-child { color: #9aa0a4; letter-spacing: 1px; width: 92px; }
+  #hint { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 6; color: #9aa0a4; font-size: 11px; letter-spacing: 1px; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div id="frame"><div class="bracket tl"></div><div class="bracket tr"></div><div class="bracket bl"></div><div class="bracket br"></div></div>
+<div id="title"><h1><span id="t1"></span><span class="bar" id="subtitle"></span></h1></div>
+<div id="keys"></div>
+<div id="labels"></div>
+<div id="card"></div>
+<div id="hint"></div>
+<script src="js/lib/three.min.js"></script>
+<script>window.__PREVIEW = "4b1c93c · 2026-12-11 23:01";</script>
+<script src="giants.d14e1234c4.js"></script>
+<script>
+(function () {
+'use strict';
+const PI = Math.PI, Q = new URLSearchParams(location.search), PAUSED = Q.has('paused');
+// ── Renderer, scene, lights (as the vehicle sheet) ──
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xece8df);
+scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 1.25);
+key.castShadow = true;
+key.shadow.camera.near = 1; key.shadow.camera.far = 220;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -0.0005;
+scene.add(key, key.target);
+const fill = new THREE.DirectionalLight(0xdfe6ec, 0.45);
+fill.position.set(-20, 12, -16);
+scene.add(fill);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: 0xe7e3d8 }));
+ground.rotation.x = -PI / 2; ground.position.y = -0.01; ground.receiveShadow = true;
+scene.add(ground);
+const grid = new THREE.GridHelper(400, 200, 0xc2cbd3, 0xccd3da);
+grid.material.transparent = true; grid.material.opacity = 0.75;
+scene.add(grid);
+
+// ── The stage: one row across the iso camera's screen (its local +X is screen right, +Z toward the camera) ──
+const YAW = PI / 4, EL = THREE.MathUtils.degToRad(30);        // the game's camera: 45° yaw, 2:1 dimetric
+const stage = new THREE.Group();
+stage.rotation.y = YAW;
+scene.add(stage);
+const SPACING = 7.5, FACE = 0.35;                              // giants 7.5 m apart, turned a little to screen right
+const box3 = new THREE.Box3(), v3 = new THREE.Vector3();
+const heightOf = o => { o.updateMatrixWorld(true); return box3.setFromObject(o, true).max.y; };
+function put(o, x, z, ry = 0) { o.position.set(x, 0, z); o.rotation.y = ry; stage.add(o); return o; }
+function person() {
+    const r = Rig.create(0x5f9d8f, 1, 'mannequin', 'average');
+    for (let i = 0; i < 4; i++) Rig.pose(r, { dt: 1 / 60, vx: 0, vz: 0, onGround: true, aimPitch: 0 });
+    r.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return r;
+}
+function vehicle(id, v) {
+    const g = CarKit.build(id, v);
+    g.traverse(o => { if (o.isMesh) o.castShadow = o.material.opacity === 1; });
+    const p = new THREE.Group(); p.add(g);
+    p.userData.roof = g.userData.car.dims.roof;
+    return p;
+}
+// the game's villa blueprint (js/buildings/villa.js) as a block: 10 × 10, 3 storeys of 3 m and a 0.9 m parapet, the
+// building palette, windows and a door (a scale stand-in, not the real one: buildings.js needs the game's engine)
+function villa() {
+    const g = new THREE.Group(), W = 10, H = 9, C = { wall: 0xcadfe1, trim: 0xaebfc1, roof: 0x8fa1a6, glass: 0x9dbfca, door: 0x70767b };
+    g.add(Models.box(W, H, W, C.wall, { y: H / 2 }));
+    g.add(Models.box(W + 0.1, 0.9, W + 0.1, C.trim, { y: H + 0.45 }));
+    for (let k = 1; k < 3; k++) g.add(Models.box(W + 0.12, 0.2, W + 0.12, C.trim, { y: k * 3 }));
+    for (let k = 0; k < 3; k++) for (const [x, side] of [[-2.2, 1], [1.8, 1], [-2.5, 0], [2.5, 0]]) {
+        if (k === 0 && x === 1.8 && side) continue;
+        const win = Models.box(1.4, 1.2, 0.1, C.glass, { y: k * 3 + 1.6 });
+        if (side) win.position.set(x, win.position.y, W / 2 + 0.03); else { win.position.set(W / 2 + 0.03, win.position.y, x); win.rotation.y = PI / 2; }
+        g.add(win);
+    }
+    g.add(Models.box(1.6, 2.6, 0.1, C.door, { x: 1.8, y: 1.3, z: W / 2 + 0.03 }));
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return g;
+}
+// the scale set at the row's left end, then the 8 giants, each with a person by its right foot
+const scale = {
+    villa: { o: put(villa(), -24, -1, 0), name: 'villa' },
+    tank: { o: put(vehicle('tank', 'olive'), -13.5, 0, -0.6), name: 'tank' },
+    humvee: { o: put(vehicle('humvee', 'army'), -6.5, 0.5, -0.6), name: 'humvee' },
+};
+for (const s of Object.values(scale)) s.h = heightOf(s.o);
+const list = Dokkaebi.VARIANTS.map((v, i) => {
+    const d = Dokkaebi.build(v.id);
+    d.root.traverse(o => { if (o.isMesh && !o.userData.hull) o.castShadow = true; });
+    const x = 1.5 + i * SPACING;
+    put(d.root, x, 0, FACE);
+    const p = person();
+    put(p.root, x + 3.1, 1.6, -0.2);
+    return { i, id: v.id, n: v.n, file: v.file, d, x, man: p, h: Dokkaebi.height(d), hip: Dokkaebi.hip(d) };
+});
+const man0 = person();
+put(man0.root, -2.9, 1.4, -0.2);
+scale.person = { o: man0.root, name: 'person', h: heightOf(man0.root) };
+// the Humvee that stands beside one giant in its own view
+const buddyCar = put(vehicle('humvee', 'army'), 0, 0, 0);
+buddyCar.visible = false;
+
+// ── Labels (all text through Txt('giants.*')) ──
+const labelsDiv = document.getElementById('labels');
+const m = x => x.toFixed(1) + ' m';
+function label(cls, html) { const el = document.createElement('div'); el.className = 'gl ' + cls; el.innerHTML = html; labelsDiv.appendChild(el); return el; }
+for (const it of list) it.label = label('giant', `<i>${it.n}</i>${Txt('giants.' + it.id)}<small>${m(it.h)}</small>`);
+for (const s of Object.values(scale)) s.label = label('scale', `${Txt('giants.' + s.name)}<small>${m(s.h)}</small>`);
+document.getElementById('t1').textContent = Txt('giants.title');
+document.getElementById('subtitle').textContent = Txt('giants.sub', { n: list.length });
+document.getElementById('keys').textContent = Txt('giants.keys');
+document.getElementById('hint').textContent = Txt('giants.hint');
+
+// ── Cameras: the game's iso (ortho) and a front-ish perspective; the row, or one giant ──
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+const persp = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 600);
+const view = { mode: 'iso', focus: -1, target: new THREE.Vector3(), yaw: YAW, viewH: 40, theta: 0, phi: 1.3, dist: 60 };
+let camera = ortho;
+const ROW = { x0: -29.5, x1: list[list.length - 1].x + 4.5 };
+const toWorld = (x, y, z) => stage.localToWorld(new THREE.Vector3(x, y, z));
+function frame() {
+    const f = view.focus, aspect = innerWidth / innerHeight;
+    for (const it of list) it.d.root.visible = it.man.root.visible = f < 0 || f === it.i;
+    for (const s of Object.values(scale)) s.o.visible = f < 0;
+    buddyCar.visible = f >= 0;
+    view.yaw = YAW;
+    if (f < 0) {
+        const span = ROW.x1 - ROW.x0;
+        view.target.copy(toWorld((ROW.x0 + ROW.x1) / 2, 3, 0));
+        view.viewH = Math.max(span / aspect, 14) * 1.12;
+        view.theta = YAW + 0.12; view.phi = 1.32;
+        view.dist = span / 2 / Math.tan(Math.atan(Math.tan(PI / 12) * aspect)) * 1.12;
+    } else {
+        const it = list[f];
+        buddyCar.position.set(it.x - 6.8, 0, -1.2);
+        view.target.copy(toWorld(it.x - 3.0, it.h * 0.45, 0));
+        view.viewH = it.h * 1.7;
+        view.theta = YAW + 0.5; view.phi = 1.33; view.dist = it.h * 4.4;
+    }
+    card(f < 0 ? null : list[f]);
+}
+function placeCamera() {
+    const aspect = innerWidth / innerHeight;
+    if (view.mode === 'iso') {
+        camera = ortho;
+        const h = view.viewH / 2;
+        Object.assign(ortho, { left: -h * aspect, right: h * aspect, top: h, bottom: -h });
+        ortho.updateProjectionMatrix();
+        const c = Math.cos(EL) * 150;
+        ortho.position.set(view.target.x + Math.sin(view.yaw) * c, view.target.y + Math.sin(EL) * 150, view.target.z + Math.cos(view.yaw) * c);
+        ortho.lookAt(view.target);
+    } else {
+        camera = persp;
+        persp.aspect = aspect; persp.updateProjectionMatrix();
+        const h = Math.sin(view.phi) * view.dist;
+        persp.position.set(view.target.x + Math.sin(view.theta) * h, view.target.y + Math.cos(view.phi) * view.dist, view.target.z + Math.cos(view.theta) * h);
+        persp.lookAt(view.target);
+    }
+    // the shadow follows what's in view
+    const r = view.focus < 0 ? 52 : 14;
+    Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r });
+    key.shadow.camera.updateProjectionMatrix();
+    key.target.position.set(view.target.x, 0, view.target.z);
+    key.position.set(view.target.x + 32, 68, view.target.z + 44);
+}
+const tmp = new THREE.Vector3();
+function place(el, p) {
+    tmp.copy(p).project(camera);
+    el.style.left = (tmp.x * 0.5 + 0.5) * innerWidth + 'px';
+    el.style.top = (-tmp.y * 0.5 + 0.5) * innerHeight + 'px';
+}
+function updateLabels() {
+    for (const it of list) {
+        const on = it.d.root.visible && view.focus < 0;            // (one giant: the card names it)
+        it.label.style.display = on ? 'block' : 'none';
+        if (on) place(it.label, toWorld(it.x, it.h + 0.5, 0));
+    }
+    for (const s of Object.values(scale)) {
+        const on = s.o.visible;
+        s.label.style.display = on ? 'block' : 'none';
+        if (on) place(s.label, s.o.localToWorld(v3.set(0, s.h + 0.4, 0)));
+    }
+}
+// ── The card: one giant's numbers ──
+const cardEl = document.getElementById('card');
+function card(it) {
+    if (!it) { cardEl.style.display = 'none'; return; }
+    const parts = Object.keys(it.d.parts).map(k => Txt('giants.part_' + k)).join(' · ');
+    cardEl.style.display = 'block';
+    cardEl.innerHTML = `<h2>${it.n} · ${Txt('giants.' + it.id)}</h2><p>${Txt('giants.' + it.id + '_line')}</p><table>
+        <tr><td>${Txt('giants.height')}</td><td><b>${m(it.h)}</b> · ${Txt('giants.x_tank', { x: (it.h / scale.tank.h).toFixed(1) })} · ${Txt('giants.x_person', { x: (it.h / scale.person.h).toFixed(1) })}</td></tr>
+        <tr><td>${Txt('giants.hip')}</td><td><b>${m(it.hip)}</b> · ${Txt('giants.humvee_at', { m: scale.humvee.o.userData.roof.toFixed(1) })}</td></tr>
+        <tr><td>${Txt('giants.parts')}</td><td>${parts}</td></tr></table><p>${Txt('giants.palette')}</p>`;
+}
+// ── Input ──
+let drag = null;
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerup', () => { drag = null; });
+addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (view.mode === 'iso') {                                     // pan along the ground
+        const s = view.viewH / innerHeight, rx = Math.cos(view.yaw), rz = -Math.sin(view.yaw);
+        view.target.x -= (dx * rx - dy * Math.sin(view.yaw) / Math.sin(EL)) * s;
+        view.target.z -= (dx * rz - dy * Math.cos(view.yaw) / Math.sin(EL)) * s;
+    } else {
+        view.theta -= dx * 0.006;
+        view.phi = Math.min(1.55, Math.max(0.2, view.phi - dy * 0.005));
+    }
+});
+renderer.domElement.addEventListener('wheel', e => {
+    e.preventDefault();
+    const k = Math.exp(e.deltaY * 0.001);
+    if (view.mode === 'iso') view.viewH = Math.min(160, Math.max(4, view.viewH * k)); else view.dist = Math.min(300, Math.max(4, view.dist * k));
+}, { passive: false });
+let swings = true;
+addEventListener('keydown', e => {
+    const k = e.key.toLowerCase(), n = '12345678'.indexOf(k);
+    if (n >= 0 && n < list.length) { view.focus = n; view.mode = 'front'; frame(); }
+    else if (k === 'a' || k === 'escape') { view.focus = -1; view.mode = 'iso'; frame(); }
+    else if (k === 'arrowright' || k === 'arrowleft') { view.focus = ((view.focus < 0 ? -1 : view.focus) + (k === 'arrowright' ? 1 : list.length - 1)) % list.length; frame(); }
+    else if (k === 'v') view.mode = view.mode === 'iso' ? 'front' : 'iso';
+    else if (k === ' ') { swings = !swings; e.preventDefault(); }
+    else if (k === 'q' || k === 'e') { if (view.mode === 'iso') view.yaw += (k === 'q' ? -1 : 1) * PI / 2; }
+});
+// ── Time: an idle always, and one club swing each, every 7 s, staggered ──
+const EVERY = 7;
+let T = 0;
+function at(t, swingOn = swings) {
+    T = t;
+    for (const it of list) {
+        const s = (t + it.i * 0.85) % EVERY;
+        Dokkaebi.pose(it.d, t + it.i, swingOn && s < Dokkaebi.SWING ? s / Dokkaebi.SWING : null);
+    }
+}
+function render() { placeCamera(); updateLabels(); renderer.render(scene, camera); }
+frame();
+at(0);
+let last = performance.now();
+function loop(now) {
+    if (PAUSED) return;
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    at(T + dt);
+    render();
+}
+render();
+requestAnimationFrame(loop);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); frame(); });
+// for headless checks and screenshots (?paused stops the loop)
+window.Giants = {
+    list, scale, view, at, render,
+    row() { view.focus = -1; view.mode = 'iso'; frame(); render(); },
+    one(i, mode = 'front') { view.focus = i; view.mode = mode; frame(); render(); },
+};
+})();
+</script>
+</body>
+</html>

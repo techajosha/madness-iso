@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Madness — Looks preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ece8df; font-family: 'Courier New', monospace; user-select: none;
+               -webkit-user-select: none; color: #51565b; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; cursor: grab; }
+  #head  { position: fixed; top: 14px; left: 20px; right: 20px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 20px; pointer-events: none; }
+  body:has(#preview) #head { top: 24px; }   /* (a preview build: its stamp in the top-left corner on a desktop) */
+  #name  { flex: 1 1 320px; }
+  #title { font-size: 18px; letter-spacing: 2px; font-weight: bold; }
+  #sub   { color: #80868b; font-size: 12px; letter-spacing: 1px; margin-top: 4px; line-height: 1.4; }
+  #bar   { display: flex; flex-wrap: wrap; gap: 6px 12px; pointer-events: auto; }
+  .grp   { display: flex; gap: 3px; }
+  #help  { position: fixed; bottom: 12px; left: 20px; color: #9aa0a4; font-size: 11px; letter-spacing: 1px; pointer-events: none; }
+  #err   { position: fixed; inset: 0; display: none; place-items: center; color: #ca5a4e; font-size: 14px; text-align: center; padding: 40px; }
+  button { font: inherit; font-size: 11px; letter-spacing: 1px; padding: 6px 9px; cursor: pointer; min-width: 34px;
+           border: 2px solid #b4b8ba; background: #ece8df; color: #80868b; }
+  button:hover { border-color: #80868b; color: #51565b; }
+  button.on { border-color: #51565b; background: #51565b; color: #ece8df; }
+  button[data-k=prev], button[data-k=next] { display: none; }
+  body.focus button[data-k=prev], body.focus button[data-k=next] { display: inline-block; }
+
+  .label { position: fixed; transform: translate(-50%, 8px); text-align: center; pointer-events: none; width: 140px; }
+  .label b { display: block; font-size: 12px; letter-spacing: 2px; }
+  .label span { display: block; font-size: 11px; color: #70767b; line-height: 1.25; margin-top: 1px; }
+  #labels.small .label { width: 40px; }
+  #labels.small .label b { font-size: 10px; letter-spacing: 0; }
+  #labels.small .label span { display: none; }
+  .rowtitle { position: fixed; transform: translate(0, -100%); pointer-events: none; white-space: nowrap; padding-bottom: 6px; }
+  .rowtitle b { display: block; font-size: 12px; letter-spacing: 2px; }
+  .rowtitle span { display: block; font-size: 10px; color: #80868b; letter-spacing: 0.5px; margin-top: 2px; }
+  #labels.small .rowtitle span { display: none; }
+  #caption { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(720px, calc(100% - 24px)); text-align: center;
+             pointer-events: none; background: rgba(236,232,223,0.88); padding: 8px 10px; }
+  #caption b { display: block; font-size: 15px; letter-spacing: 2px; }
+  #caption span { display: block; font-size: 12px; line-height: 1.45; margin-top: 6px; }
+  #caption i { display: block; font-style: normal; font-size: 10px; color: #80868b; margin-top: 6px; }
+  body.focus #help { display: none; }
+  @media (max-width: 700px) {
+    #head { top: 8px; left: 8px; right: 8px; }
+    #title { font-size: 14px; }
+    #sub { display: none; }
+    #help { left: 8px; bottom: 4px; font-size: 10px; }
+    button { padding: 7px 8px; font-size: 10px; }
+    #caption b { font-size: 12px; }
+    #caption span { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="head"><div id="name"><div id="title"></div><div id="sub"></div></div><div id="bar"></div></div>
+<div id="help"></div>
+<div id="labels"></div>
+<div id="caption" style="display: none"></div>
+<div id="err">Three.js failed to load (js/lib/three.min.js).</div>
+
+<script src="js/lib/three.min.js"></script>
+<script>if (!window.THREE) document.getElementById('err').style.display = 'grid';</script>
+<script>window.__PREVIEW = "4b1c93c · 2026-12-11 23:01";</script>
+<script src="looks.69bc8cf86d.js"></script>
+</body>
+</html>
