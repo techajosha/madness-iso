@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<title>Giants — Dokkaebi (DEV) preview</title>
+<title>Giants — Dokkaebi, Imugi (DEV) preview</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #ece8df; font-family: 'Courier New', monospace; }
@@ -23,6 +23,8 @@
   .gl i { font-style: normal; display: inline-block; min-width: 16px; margin-right: 5px; padding: 0 3px; border: 1px solid #9aa0a4; color: #70767b; }
   .gl small { display: block; color: #80868b; font-weight: normal; font-size: 11px; }
   .gl.scale { color: #70767b; font-weight: normal; }
+  .gl.under { transform: translate(-50%, 0); }
+  .gl.under small { letter-spacing: 0; }
   #card { position: fixed; right: 42px; top: 90px; width: 330px; z-index: 6; display: none; background: rgba(236,232,223,0.92);
           border-left: 4px solid #ffa53c; padding: 12px 14px; color: #51565b; }
   #card h2 { font-size: 17px; letter-spacing: 1px; }
@@ -42,8 +44,8 @@
 <div id="card"></div>
 <div id="hint"></div>
 <script src="js/lib/three.min.js"></script>
-<script>window.__PREVIEW = "4b1c93c · 2026-12-11 23:01";</script>
-<script src="giants.d14e1234c4.js"></script>
+<script>window.__PREVIEW = "c718e05 · 2026-12-12 00:10";</script>
+<script src="giants.c90fbea70e.js"></script>
 <script>
 (function () {
 'use strict';
@@ -94,6 +96,7 @@ function vehicle(id, v) {
     g.traverse(o => { if (o.isMesh) o.castShadow = o.material.opacity === 1; });
     const p = new THREE.Group(); p.add(g);
     p.userData.roof = g.userData.car.dims.roof;
+    p.userData.len = 2 * g.userData.car.dims.L;
     return p;
 }
 // the game's villa blueprint (js/buildings/villa.js) as a block: 10 × 10, 3 storeys of 3 m and a 0.9 m parapet, the
@@ -135,31 +138,68 @@ scale.person = { o: man0.root, name: 'person', h: heightOf(man0.root) };
 // the Humvee that stands beside one giant in its own view
 const buddyCar = put(vehicle('humvee', 'army'), 0, 0, 0);
 buddyCar.visible = false;
+// ── the Imugi (worker imugi; the pick: worker imugilook): each serpent with a Humvee ahead of it to coil round and a person by
+//    its head (all in its own frame: +Z its way, its car to its right) ──
+const LANE = 0.5, LANE_DX = 9, COIL_EVERY = 12;
+function serpent(id, i, x, z, ry, group) {
+    const s = Imugi.build(id), v = Imugi.spec(id);
+    put(s.root, x, z, ry);
+    const car = vehicle('humvee', 'army');
+    car.position.set(s.car.x, 0, s.car.z);
+    s.root.add(car);
+    const p = person();
+    if (group === 'pick') { p.root.position.set(3.2, 0, 6.2); p.root.rotation.y = -2.4; }   // (ahead, clear of its sway, facing it)
+    else { p.root.position.set(2.7, 0, 0.8); p.root.rotation.y = -0.7; }
+    s.root.add(p.root);
+    return { i, id, n: v.n, file: v.file, s, x, ry, group, car, man: p, size: Imugi.size(s), feat: v.spec.brush ? Imugi.features(s) : null };
+}
+// the pick and its 30 m option in front of the scale set, heads to the screen's right (A: the pick; L: both, heads level);
+// the 8 parked shapes in lanes beside the scale set, heads to the lower right (P)
+const PICK_X = 14, PICK_Z = [9, 18];
+const picks = Imugi.PICK.map((v, i) => serpent(v.id, i, PICK_X, PICK_Z[i], PI / 2, 'pick'));
+const shapes = Imugi.VARIANTS.map((v, i) => serpent(v.id, i, 9 + i * LANE_DX, 3, LANE, 'shapes'));
+const snakes = picks.concat(shapes);
+const IROW = { x0: -29.5, x1: shapes[shapes.length - 1].x + 5.5 };
 
 // ── Labels (all text through Txt('giants.*')) ──
 const labelsDiv = document.getElementById('labels');
 const m = x => x.toFixed(1) + ' m';
 function label(cls, html) { const el = document.createElement('div'); el.className = 'gl ' + cls; el.innerHTML = html; labelsDiv.appendChild(el); return el; }
 for (const it of list) it.label = label('giant', `<i>${it.n}</i>${Txt('giants.' + it.id)}<small>${m(it.h)}</small>`);
+for (const it of snakes) it.label = label('giant under', `<i>${it.n}</i>${Txt('giants.im_' + it.id)}<small>${Txt('giants.lane_long', { l: it.size.length.toFixed(1) })}</small><small>${Txt('giants.lane_thick', { w: it.size.width.toFixed(1) })}</small>`);
 for (const s of Object.values(scale)) s.label = label('scale', `${Txt('giants.' + s.name)}<small>${m(s.h)}</small>`);
 document.getElementById('t1').textContent = Txt('giants.title');
-document.getElementById('subtitle').textContent = Txt('giants.sub', { n: list.length });
-document.getElementById('keys').textContent = Txt('giants.keys');
 document.getElementById('hint').textContent = Txt('giants.hint');
+function texts() {                                              // the subtitle and keys of the giant shown
+    const im = view.set === 'imugi', sh = view.sub === 'shapes';
+    document.getElementById('subtitle').textContent = !im ? Txt('giants.sub', { n: list.length })
+        : sh ? Txt('giants.im_sub', { n: shapes.length }) : Txt(view.sub === 'lengths' ? 'giants.im_len_sub' : 'giants.im_pick_sub');
+    document.getElementById('keys').textContent = (!im ? Txt('giants.keys') : sh ? Txt('giants.im_keys') + ' · ' + Txt('giants.to_pick')
+        : Txt('giants.im_pick_keys')) + ' · ' + Txt(im ? 'giants.to_dokkaebi' : 'giants.to_imugi');
+}
 
 // ── Cameras: the game's iso (ortho) and a front-ish perspective; the row, or one giant ──
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
 const persp = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 600);
-const view = { mode: 'iso', focus: -1, target: new THREE.Vector3(), yaw: YAW, viewH: 40, theta: 0, phi: 1.3, dist: 60 };
+// (the Imugi's sub-view: 'pick' (the picked serpent and the scale set), 'lengths' (the pick and its 30 m option side by side),
+// 'shapes' (the 8 parked); close: 'head' / 'tail' (a close view following it), 'coil' (its coil in the iso view); ?imugi=lengths)
+const view = { mode: 'iso', focus: -1, target: new THREE.Vector3(), yaw: YAW, viewH: 40, theta: 0, phi: 1.3, dist: 60,
+    set: Q.has('imugi') ? 'imugi' : 'dokkaebi', sub: ['lengths', 'shapes'].includes(Q.get('imugi')) ? Q.get('imugi') : 'pick', close: null };
+const cur = () => view.set === 'imugi' ? (view.sub === 'shapes' ? shapes : picks) : list;
+// the Imugi in the sub-view's row (no focus)
+const inRow = it => view.sub === 'shapes' ? it.group === 'shapes' : it.group === 'pick' && (view.sub === 'lengths' || it.i === 0);
 let camera = ortho;
 const ROW = { x0: -29.5, x1: list[list.length - 1].x + 4.5 };
 const toWorld = (x, y, z) => stage.localToWorld(new THREE.Vector3(x, y, z));
 function frame() {
-    const f = view.focus, aspect = innerWidth / innerHeight;
-    for (const it of list) it.d.root.visible = it.man.root.visible = f < 0 || f === it.i;
+    const f = view.focus, aspect = innerWidth / innerHeight, im = view.set === 'imugi';
+    for (const it of list) it.d.root.visible = it.man.root.visible = !im && (f < 0 || f === it.i);
+    for (const it of snakes) it.s.root.visible = im && (f < 0 ? inRow(it) : cur()[f] === it);
     for (const s of Object.values(scale)) s.o.visible = f < 0;
-    buddyCar.visible = f >= 0;
+    buddyCar.visible = !im && f >= 0;
     view.yaw = YAW;
+    for (const it of picks) it.car.visible = it.man.root.visible = true;   // (a close view hides them again)
+    if (im) { frameImugi(f, aspect); if (lastAt) at(...lastAt); card(f < 0 || view.close ? null : cur()[f]); return; }
     if (f < 0) {
         const span = ROW.x1 - ROW.x0;
         view.target.copy(toWorld((ROW.x0 + ROW.x1) / 2, 3, 0));
@@ -174,6 +214,55 @@ function frame() {
         view.theta = YAW + 0.5; view.phi = 1.33; view.dist = it.h * 4.4;
     }
     card(f < 0 ? null : list[f]);
+}
+// the Imugi's row: the scale set and the lanes (their Humvees and labels in front); one serpent: its lane, the car it coils round;
+// a close view of the pick (its head, its tail brush, its coil)
+function frameImugi(f, aspect) {
+    if (view.close) return frameClose(aspect);
+    if (f < 0 && view.sub !== 'shapes') {                           // the pick (and its 30 m option) in front of the scale set
+        const x0 = -30, x1 = PICK_X + 10, z = view.sub === 'lengths' ? 9 : 5, span = x1 - x0;
+        view.target.copy(toWorld((x0 + x1) / 2, view.sub === 'lengths' ? 4 : 2, z));
+        view.viewH = Math.max(span / aspect, view.sub === 'lengths' ? 30 : 24) * 1.1;
+        view.theta = YAW + 0.12; view.phi = 1.12;
+        view.dist = span / 2 / Math.tan(Math.atan(Math.tan(PI / 12) * aspect)) * 1.15;
+    } else if (f < 0) {
+        const span = IROW.x1 - IROW.x0;
+        view.target.copy(toWorld((IROW.x0 + IROW.x1) / 2, 2, 0));
+        view.viewH = Math.max(span / aspect, 30) * 1.1;
+        view.theta = YAW + 0.12; view.phi = 1.12;
+        view.dist = span / 2 / Math.tan(Math.atan(Math.tan(PI / 12) * aspect)) * 1.1;
+    } else {
+        const it = cur()[f], c = it.s.car;
+        view.target.copy(it.s.root.localToWorld(v3.set(c.x * 0.45, 1.4, c.z - 7)));
+        view.viewH = 26;
+        view.theta = YAW + it.ry + 0.8; view.phi = 1.0; view.dist = 58;
+    }
+}
+// the pick close: its head (antlers, beard, whiskers) or its tail brush from a little above, followed as it slithers; its coil
+// round its Humvee in the game's iso view
+function frameClose(aspect) {
+    const it = picks[0], s = it.s, d = new THREE.Vector3();
+    it.car.visible = it.man.root.visible = view.close === 'coil';    // (head and tail: just the serpent)
+    if (view.close === 'coil') {
+        view.mode = 'iso'; view.yaw = YAW + PI;                      // (from its face's side: the head over the roof, the turns, the brush)
+        view.target.copy(s.root.localToWorld(v3.set(s.car.x + 0.5, 2.4, s.car.z - 1)));
+        view.viewH = Math.max(13, 16 / aspect);
+        return;
+    }
+    view.mode = 'front';
+    if (view.close === 'head') {
+        s.head.getWorldDirection(d);
+        view.theta = Math.atan2(d.x, d.z) + 0.4; view.phi = 1.32; view.dist = 17;
+    } else {
+        s.nodes[s.N - 2].getWorldDirection(d);                       // (+Z: toward its head: the camera behind the tip, to one side)
+        view.theta = Math.atan2(-d.x, -d.z) + 1.0; view.phi = 1.12; view.dist = 9;
+    }
+    track();
+}
+function track() {                                                  // (the close view follows its head or its tail as it sways)
+    const s = picks[0].s;
+    if (view.close === 'head') { s.head.getWorldPosition(view.target); view.target.y += 0.7; }
+    else if (view.close === 'tail') { s.nodes[s.N - 2].getWorldPosition(view.target); view.target.y += 0.5; }
 }
 function placeCamera() {
     const aspect = innerWidth / innerHeight;
@@ -193,7 +282,7 @@ function placeCamera() {
         persp.lookAt(view.target);
     }
     // the shadow follows what's in view
-    const r = view.focus < 0 ? 52 : 14;
+    const r = view.set === 'imugi' ? (view.focus < 0 ? 64 : 22) : view.focus < 0 ? 52 : 14;
     Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r });
     key.shadow.camera.updateProjectionMatrix();
     key.target.position.set(view.target.x, 0, view.target.z);
@@ -211,6 +300,11 @@ function updateLabels() {
         it.label.style.display = on ? 'block' : 'none';
         if (on) place(it.label, toWorld(it.x, it.h + 0.5, 0));
     }
+    for (const it of snakes) {
+        const on = it.s.root.visible && view.focus < 0, c = it.s.car;
+        it.label.style.display = on ? 'block' : 'none';
+        if (on) place(it.label, it.s.root.localToWorld(v3.set(c.x, 0, c.z + c.hw + 1.6)));
+    }
     for (const s of Object.values(scale)) {
         const on = s.o.visible;
         s.label.style.display = on ? 'block' : 'none';
@@ -221,12 +315,32 @@ function updateLabels() {
 const cardEl = document.getElementById('card');
 function card(it) {
     if (!it) { cardEl.style.display = 'none'; return; }
+    if (it.s) return cardImugi(it);
     const parts = Object.keys(it.d.parts).map(k => Txt('giants.part_' + k)).join(' · ');
     cardEl.style.display = 'block';
     cardEl.innerHTML = `<h2>${it.n} · ${Txt('giants.' + it.id)}</h2><p>${Txt('giants.' + it.id + '_line')}</p><table>
         <tr><td>${Txt('giants.height')}</td><td><b>${m(it.h)}</b> · ${Txt('giants.x_tank', { x: (it.h / scale.tank.h).toFixed(1) })} · ${Txt('giants.x_person', { x: (it.h / scale.person.h).toFixed(1) })}</td></tr>
         <tr><td>${Txt('giants.hip')}</td><td><b>${m(it.hip)}</b> · ${Txt('giants.humvee_at', { m: scale.humvee.o.userData.roof.toFixed(1) })}</td></tr>
         <tr><td>${Txt('giants.parts')}</td><td>${parts}</td></tr></table><p>${Txt('giants.palette')}</p>`;
+}
+// a serpent's numbers: its length, thickness and head against the Humvee, the tank and a person; how tall it stands
+// slithering and coiled; how far round the Humvee it gets
+function cardImugi(it) {
+    const z = it.size, pk = it.peaks || (it.peaks = Imugi.peaks(it.s)), hv = scale.humvee.o.userData.len, x = v => v.toFixed(1), F = it.feat;
+    const parts = Object.keys(it.s.parts).map(k => Txt('giants.part_' + (k === 'tail' && F ? 'brush' : k))).join(' · ');
+    // (the pick's own rows: its legs, antlers, beard, tail)
+    const own = !F ? '' : `<tr><td>${Txt('giants.legs')}</td><td>${Txt('giants.legs_is', { n: F.legs, m: x(F.legLen) })}</td></tr>
+        <tr><td>${Txt('giants.antlers')}</td><td>${Txt('giants.antlers_is', { n: F.tines })}</td></tr>
+        <tr><td>${Txt('giants.beard')}</td><td>${Txt('giants.beard_is', { m: x(F.beard) })}</td></tr>
+        <tr><td>${Txt('giants.tail')}</td><td>${Txt('giants.tail_is', { w: F.tailMin.toFixed(2), b: x(F.brush[0]) })}</td></tr>`;
+    cardEl.style.display = 'block';
+    cardEl.innerHTML = `<h2>${it.n} · ${Txt('giants.im_' + it.id)}</h2><p>${Txt('giants.im_' + it.id + '_line')}</p><table>
+        <tr><td>${Txt('giants.length')}</td><td><b>${m(z.length)}</b> · ${Txt('giants.len_is', { x: x(z.length / hv), t: x(z.length / scale.tank.o.userData.len), p: x(z.length / scale.person.h) })}</td></tr>
+        <tr><td>${Txt('giants.thick')}</td><td><b>${m(z.width)}</b> · ${Txt('giants.thick_is', { h: x(z.height), r: scale.humvee.o.userData.roof.toFixed(1) })}</td></tr>
+        <tr><td>${Txt('giants.head')}</td><td><b>${m(z.head.length)}</b> · ${Txt('giants.head_is', { w: x(z.head.width), x: (z.head.length / hv).toFixed(2) })}</td></tr>
+        <tr><td>${Txt('giants.tall')}</td><td>${Txt('giants.tall_is', { a: x(pk.slither), b: x(pk.coil), v: x(scale.villa.h) })}</td></tr>
+        <tr><td>${Txt('giants.coil')}</td><td>${Txt('giants.coil_is', { x: pk.wrap.toFixed(2) })}</td></tr>${own}
+        <tr><td>${Txt('giants.parts')}</td><td>${parts}</td></tr></table><p>${Txt(F ? 'giants.im_pick_palette' : 'giants.im_palette')}</p>`;
 }
 // ── Input ──
 let drag = null;
@@ -253,25 +367,48 @@ renderer.domElement.addEventListener('wheel', e => {
 }, { passive: false });
 let swings = true;
 addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(), n = '12345678'.indexOf(k);
-    if (n >= 0 && n < list.length) { view.focus = n; view.mode = 'front'; frame(); }
-    else if (k === 'a' || k === 'escape') { view.focus = -1; view.mode = 'iso'; frame(); }
-    else if (k === 'arrowright' || k === 'arrowleft') { view.focus = ((view.focus < 0 ? -1 : view.focus) + (k === 'arrowright' ? 1 : list.length - 1)) % list.length; frame(); }
+    const k = e.key.toLowerCase(), n = '12345678'.indexOf(k), L = cur(), im = view.set === 'imugi';
+    if (n >= 0 && n < L.length) { view.close = null; view.focus = n; view.mode = 'front'; frame(); }
+    else if (k === 'a' || k === 'escape') { if (im && k === 'a') view.sub = 'pick'; sub(view.sub); }
+    else if (im && (k === 'l' || k === 'p')) sub(k === 'l' ? 'lengths' : 'shapes');
+    else if (im && view.sub !== 'shapes' && (k === 'h' || k === 't' || k === 'c')) close({ h: 'head', t: 'tail', c: 'coil' }[k]);
+    else if (k === 'arrowright' || k === 'arrowleft') { view.close = null; view.focus = ((view.focus < 0 ? -1 : view.focus) + (k === 'arrowright' ? 1 : L.length - 1)) % L.length; frame(); }
     else if (k === 'v') view.mode = view.mode === 'iso' ? 'front' : 'iso';
     else if (k === ' ') { swings = !swings; e.preventDefault(); }
     else if (k === 'q' || k === 'e') { if (view.mode === 'iso') view.yaw += (k === 'q' ? -1 : 1) * PI / 2; }
+    else if (k === 'g') show(view.set === 'imugi' ? 'dokkaebi' : 'imugi');
 });
+// switch giant: its row, its texts; the Imugi's sub-view (its row); a close view of the pick
+function show(set) { view.set = set; view.focus = -1; view.close = null; view.mode = 'iso'; texts(); at(T); frame(); }
+// (the pick's views keep the pose they had: the last at()'s slither / coil, ?paused's screenshots too)
+function sub(name) { view.sub = name; view.focus = -1; view.close = null; view.mode = 'iso'; texts(); again(); frame(); }
+function close(what) { view.sub = 'pick'; view.close = what; view.focus = 0; texts(); again(); frame(); }
+const again = () => (lastAt ? at(...lastAt) : at(T));
 // ── Time: an idle always, and one club swing each, every 7 s, staggered ──
 const EVERY = 7;
-let T = 0;
-function at(t, swingOn = swings) {
+let T = 0, lastAt = null;
+// (the Imugi: a slither always, a coil round its Humvee every COIL_EVERY s, staggered; the slither's clock stops while it coils;
+// coil: one phase (0..1) for all, for screenshots)
+function at(t, swingOn = swings, coil = null) {
     T = t;
+    if (view.set === 'imugi') {
+        lastAt = [t, swingOn, coil];
+        for (const it of snakes) {
+            if (!it.s.root.visible) continue;
+            const tt = t + it.i * 1.45;
+            if (coil != null || !swingOn) { Imugi.pose(it.s, tt, coil); continue; }
+            const cyc = Math.floor(tt / COIL_EVERY), tau = tt - cyc * COIL_EVERY;
+            Imugi.pose(it.s, tt - cyc * Imugi.COIL - Math.min(tau, Imugi.COIL), tau < Imugi.COIL ? tau / Imugi.COIL : null);
+        }
+        return;
+    }
     for (const it of list) {
         const s = (t + it.i * 0.85) % EVERY;
         Dokkaebi.pose(it.d, t + it.i, swingOn && s < Dokkaebi.SWING ? s / Dokkaebi.SWING : null);
     }
 }
-function render() { placeCamera(); updateLabels(); renderer.render(scene, camera); }
+function render() { if (view.close) track(); placeCamera(); camera.updateMatrixWorld(); updateLabels(); renderer.render(scene, camera); }   // (the labels by the camera as placed now)
+texts();
 frame();
 at(0);
 let last = performance.now();
@@ -287,9 +424,9 @@ requestAnimationFrame(loop);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); frame(); });
 // for headless checks and screenshots (?paused stops the loop)
 window.Giants = {
-    list, scale, view, at, render,
-    row() { view.focus = -1; view.mode = 'iso'; frame(); render(); },
-    one(i, mode = 'front') { view.focus = i; view.mode = mode; frame(); render(); },
+    list, scale, view, at, render, imugi: snakes, picks, shapes, show, sub, close,
+    row() { view.focus = -1; view.close = null; view.mode = 'iso'; frame(); render(); },
+    one(i, mode = 'front') { view.focus = i; view.close = null; view.mode = mode; frame(); render(); },
 };
 })();
 </script>
