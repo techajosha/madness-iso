@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hunt flow — map B (DEV) preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #e2ddd0; font-family: 'Courier New', monospace; color: #51565b; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; position: fixed; inset: 0; }
+  #head { position: fixed; top: 10px; left: 14px; right: 14px; z-index: 6; pointer-events: none; }
+  body:has(#preview) #head { top: 22px; }
+  #title { font-size: 18px; letter-spacing: 2px; font-weight: bold; }
+  #sub { color: #70767b; font-size: 12px; line-height: 1.4; margin-top: 3px; max-width: 760px; }
+  #bar { position: fixed; top: 10px; right: 12px; z-index: 7; display: flex; flex-wrap: wrap; gap: 5px 10px; justify-content: flex-end; max-width: 56%; }
+  body:has(#preview) #bar { top: 22px; }
+  .grp { display: flex; gap: 3px; }
+  button { font: inherit; font-size: 11px; letter-spacing: 1px; padding: 6px 8px; cursor: pointer; min-width: 30px; border: 2px solid #b4b8ba; background: #ece8df; color: #80868b; }
+  button:hover { border-color: #80868b; color: #51565b; }
+  button.on { border-color: #51565b; background: #51565b; color: #ece8df; }
+  button.spot { border-color: #ffb36b; color: #b8641c; }
+  button.spot.on { background: #e8782a; border-color: #e8782a; color: #fff; }
+  #keys { position: fixed; bottom: 8px; left: 14px; right: 14px; z-index: 6; color: #80868b; font-size: 11px; letter-spacing: 0.5px; pointer-events: none; line-height: 1.5; }
+  #labels { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+  .lb { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; color: #3f444a; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; text-shadow: 0 0 3px #f6f2e8, 0 0 3px #f6f2e8, 0 0 2px #f6f2e8; line-height: 1.15; }
+  .lb i { font-style: normal; display: inline-block; min-width: 17px; height: 17px; line-height: 15px; margin-right: 4px; padding: 0 3px; border: 2px solid #51565b; border-radius: 9px; background: #f6f2e8; text-align: center; text-shadow: none; }
+  .lb small { display: block; color: #6b7177; font-weight: normal; font-size: 9px; letter-spacing: 0; }
+  .lb.spot { color: #8a3f00; } .lb.spot i { border-color: #e8782a; background: #ffe6cf; border-radius: 3px; text-shadow: none; }
+  .lb.ramp { color: #8a3f00; font-size: 10px; } .lb.ramp i { border-color: #e8782a; background: #e8782a; color: #fff; border-radius: 3px; }
+  .lb.poi { font-size: 10px; color: #8d4a57; } .lb.poi i { border-color: #d99aa5; background: #fbe3e6; border-radius: 3px; min-width: 14px; height: 15px; line-height: 12px; }
+  .lb.exit { font-size: 10px; color: #6b7177; } .lb.exit b { border: 1px dashed #80868b; padding: 1px 4px; background: #f6f2e8; text-shadow: none; }
+  .lb.tag { font-size: 12px; color: #51565b; }
+  .lb.area { font-size: 12px; }
+  .lb.area i { background: #51565b; color: #f6f2e8; border-color: #51565b; }
+  #card { position: fixed; right: 12px; top: 92px; width: 340px; max-height: calc(100% - 150px); overflow: auto; z-index: 6; display: none; background: rgba(240,236,226,0.94); border-left: 4px solid #ffa53c; padding: 11px 13px; font-size: 11px; line-height: 1.5; }
+  #card h2 { font-size: 15px; letter-spacing: 1px; margin-bottom: 4px; }
+  #card h3 { font-size: 11px; letter-spacing: 1px; margin: 9px 0 3px; color: #80868b; }
+  #card p { margin: 3px 0; }
+  #card ul { margin: 2px 0 2px 15px; }
+  #card table { width: 100%; border-collapse: collapse; }
+  #card td { padding: 2px 0; border-top: 1px solid #d3d0c7; vertical-align: top; }
+  #card td:first-child { color: #9aa0a4; width: 104px; }
+  #legend { position: fixed; left: 14px; bottom: 34px; z-index: 6; font-size: 10px; color: #6b7177; line-height: 1.55; pointer-events: none; }
+  #legend b { display: inline-block; min-width: 18px; text-align: center; margin-right: 4px; padding: 0 3px; border: 2px solid #51565b; border-radius: 9px; background: #51565b; color: #f6f2e8; font-size: 10px; }
+  #legend b.o { background: #ffe6cf; color: #8a3f00; border: 2px solid #e8782a; border-radius: 3px; }
+  #legend b.r { background: #e8782a; color: #fff; border: 2px solid #e8782a; border-radius: 3px; }
+  #legend b.f { background: #fbe3e6; color: #8d4a57; border: 2px solid #d99aa5; border-radius: 3px; }
+  #caption { position: fixed; left: 0; right: 0; bottom: 0; height: 52px; z-index: 6; text-align: center; font-size: 11px; line-height: 1.35; background: #ece8df; border-top: 3px solid #ffa53c; padding: 5px 12px; pointer-events: none; display: none; overflow: hidden; }
+  #caption b { letter-spacing: 1px; }
+  #err { position: fixed; inset: 0; display: none; place-items: center; color: #ca5a4e; font-size: 14px; text-align: center; padding: 40px; }
+  body.shot #bar, body.shot #keys, body.shot #card { display: none !important; }
+  body.shot #caption { display: block; }
+  body.shot #legend { bottom: 10px; }
+  @media (max-width: 760px) {
+    #title { font-size: 14px; } #sub { display: none; }
+    #bar { max-width: 100%; left: 8px; right: 8px; top: 30px; justify-content: flex-start; } #head { left: 8px; }
+    button { padding: 7px 6px; font-size: 10px; min-width: 26px; }
+    #keys { display: none; }
+    #card { top: auto; bottom: 0; right: 0; left: 0; width: auto; max-height: 46%; border-left: none; border-top: 4px solid #ffa53c; }
+    #legend { display: none; }
+    .lb { font-size: 10px; } .lb small { display: none; }
+  }
+
+  .lb.lair { color: #8f2018; font-size: 12px; } .lb.lair i { background: #d6453a; border-color: #d6453a; color: #fff; border-radius: 3px; text-shadow: none; }
+  .lb.setup { color: #1d4a85; } .lb.setup i { background: #2f66b0; border-color: #2f66b0; color: #fff; border-radius: 3px; text-shadow: none; }
+  .lb.kill { color: #7a4b00; } .lb.kill i { background: #e8a62a; border-color: #c98410; color: #3a2400; border-radius: 3px; text-shadow: none; }
+  .lb.route { color: #6a2c8a; } .lb.route i { background: #8d3fb4; border-color: #8d3fb4; color: #fff; border-radius: 3px; text-shadow: none; }
+  .lb.armory { color: #8a3f00; font-size: 10px; } .lb.armory i { background: #ffe6cf; border-color: #e8782a; color: #8a3f00; border-radius: 3px; text-shadow: none; }
+  .lb.escape { color: #136b3a; } .lb.escape i { background: #1f9a58; border-color: #1f9a58; color: #fff; border-radius: 3px; text-shadow: none; }
+  .lb.ring { color: #8f2018; font-size: 10px; }
+  button.lair.on { background: #d6453a; border-color: #d6453a; } button.setup.on { background: #2f66b0; border-color: #2f66b0; } button.routes.on { background: #8d3fb4; border-color: #8d3fb4; }
+  button.armory.on { background: #e8782a; border-color: #e8782a; } button.escape.on { background: #1f9a58; border-color: #1f9a58; }
+  body.shot .lb small { display: block !important; } body.compact .lb small { display: none !important; }
+  #legend b.l { background: #d6453a; border-color: #d6453a; color: #fff; border-radius: 3px; } #legend b.s { background: #2f66b0; border-color: #2f66b0; color: #fff; border-radius: 3px; }
+  #legend b.r { background: #8d3fb4; border-color: #8d3fb4; color: #fff; border-radius: 3px; } #legend b.a { background: #ffe6cf; color: #8a3f00; border: 2px solid #e8782a; border-radius: 3px; }
+  #legend b.e { background: #1f9a58; border-color: #1f9a58; color: #fff; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="head"><div id="title"></div><div id="sub"></div></div>
+<div id="bar"></div>
+<div id="labels"></div>
+<div id="legend"></div>
+<div id="card"></div>
+<div id="caption"></div>
+<div id="keys"></div>
+<div id="err">Three.js failed to load (js/lib/three.min.js).</div>
+
+<script src="js/lib/three.min.js"></script>
+<script>if (!window.THREE) document.getElementById('err').style.display = 'grid';</script>
+<script>window.__PREVIEW = "c0fd84c · 2026-12-12 18:11";</script>
+<script src="huntflow.81caa4882b.js"></script>
+</body>
+</html>
