@@ -16,12 +16,15 @@
 <title>GIANT HUNTERS: K-LEGENDS</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #ece8df; font-family: 'Courier New', monospace; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ece8df; font-family: 'Courier New', monospace;
+         -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* CrazyGames asks for this with the vendor prefixes: no magnifier or text menu on a long press (Safari) */
   canvas { display: block; cursor: crosshair; }
   #title { position: fixed; top: 20px; left: 24px; color: #51565b; font-size: 18px; letter-spacing: 2px; font-weight: bold; pointer-events: none; }
   #hud   { position: fixed; top: 46px; left: 24px; color: #80868b; font-size: 12px; letter-spacing: 1px; pointer-events: none; }
   #help  { white-space: nowrap; position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); text-align: center; line-height: 17px; color: #9aa0a4; font-size: 11px; letter-spacing: 1px; pointer-events: none; }
   #help b { color: #70767b; }
+  /* CrazyGames: legible at 907 x 510 (the smallest key iframe) and 821 x 462: each of the three lines is ~1020 px wide, so under 1100 px only the first shows, wrapped to two lines (never clipped at the sides) */
+  @media (max-width: 1100px) { #help { white-space: normal; width: calc(100vw - 24px); } #help .l2, #help .l3, #help br { display: none; } }
   #fps   { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); display: none; padding: 2px 8px; white-space: nowrap; font-size: 10px; font-weight: bold;
            color: #51565b; background: rgba(236,232,223,0.85); border: 1px solid #b4b8ba; z-index: 7; }   /* fps.js */
   #err   { position: fixed; inset: 0; display: none; place-items: center; color: #ca5a4e; font-size: 14px; text-align: center; padding: 40px; }
@@ -101,10 +104,10 @@
 <div id="hud"></div>
 <div id="whiteout"></div>
 <div id="help">
-  <b>WASD</b> move · <b>Shift</b> sprint · <b>Space</b> climb / hop / dodge · <b>C</b> crouch · <b>Z</b> prone ·
-  <b>Click</b> shoot (bow: hold to draw) · <b>Right-click</b> melee combo<br>
-  <b>1-4</b> weapon · <b>5</b> knife · <b>T</b> pick up / search / grab · <b>X</b> fire mode · <b>G</b> grenade (hold: cook) · <b>H</b> frag / flash · <b>`</b> armory · <b>R</b> guard / parry<br>
-  <b>B</b> body style · <b>Q / E</b> rotate view · <b>V</b> 2:1 vs true iso · <b>Scroll</b> zoom · <b>F</b> first person / get in a car · hold <b>Right-click</b>: power · <b>P</b> sound
+  <span class="l1"><b>WASD</b> move · <b>Shift</b> sprint · <b>Space</b> climb / hop / dodge · <b>C</b> crouch · <b>Z</b> prone ·
+  <b>Click</b> shoot (bow: hold to draw) · <b>Right-click</b> melee combo</span><br>
+  <span class="l2"><b>1-4</b> weapon · <b>5</b> knife · <b>T</b> pick up / search / grab · <b>X</b> fire mode · <b>G</b> grenade (hold: cook) · <b>H</b> frag / flash · <b>`</b> armory · <b>R</b> guard / parry</span><br>
+  <span class="l3"><b>B</b> body style · <b>Q / E</b> rotate view · <b>V</b> 2:1 vs true iso · <b>Scroll</b> zoom · <b>F</b> first person / get in a car · hold <b>Right-click</b>: power · <b>P</b> sound</span>
 </div>
 
 <div id="bars" class="ui">
@@ -134,10 +137,10 @@
 
 <script src="js/lib/three.min.js"></script>
 <script>if (!window.THREE) document.getElementById('err').style.display = 'grid';</script>
-<script>window.__BUILD = "d63f773 · 2026-12-13";</script>
-<script src="game.e55e0d91cb.js"></script>
+<script>window.__BUILD = "bf24bb5 · 2026-12-13";</script>
+<script src="game.514ee54857.js"></script>
 <script>
-window.__BUILD = "d63f773 · 2026-12-13";
+window.__BUILD = "bf24bb5 · 2026-12-13";
 window.__SFX = "sfx.772149a15e.js";
 window.__SFXG = "sfxg.a3ae02d32d.js";
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => {
