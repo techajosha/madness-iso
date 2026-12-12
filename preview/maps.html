@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Maps — the riverside quadrant (DEV) preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #e2ddd0; font-family: 'Courier New', monospace; color: #51565b; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; position: fixed; inset: 0; }
+  #head { position: fixed; top: 10px; left: 14px; right: 14px; z-index: 6; pointer-events: none; }
+  body:has(#preview) #head { top: 22px; }
+  #title { font-size: 18px; letter-spacing: 2px; font-weight: bold; }
+  #sub { color: #70767b; font-size: 12px; line-height: 1.4; margin-top: 3px; max-width: 760px; }
+  #bar { position: fixed; top: 10px; right: 12px; z-index: 7; display: flex; flex-wrap: wrap; gap: 5px 10px; justify-content: flex-end; max-width: 56%; }
+  body:has(#preview) #bar { top: 22px; }
+  .grp { display: flex; gap: 3px; }
+  button { font: inherit; font-size: 11px; letter-spacing: 1px; padding: 6px 8px; cursor: pointer; min-width: 30px; border: 2px solid #b4b8ba; background: #ece8df; color: #80868b; }
+  button:hover { border-color: #80868b; color: #51565b; }
+  button.on { border-color: #51565b; background: #51565b; color: #ece8df; }
+  button.spot { border-color: #ffb36b; color: #b8641c; }
+  button.spot.on { background: #e8782a; border-color: #e8782a; color: #fff; }
+  #keys { position: fixed; bottom: 8px; left: 14px; right: 14px; z-index: 6; color: #80868b; font-size: 11px; letter-spacing: 0.5px; pointer-events: none; line-height: 1.5; }
+  #labels { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+  .lb { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; color: #3f444a; font-size: 11px; font-weight: bold; letter-spacing: 0.5px; text-shadow: 0 0 3px #f6f2e8, 0 0 3px #f6f2e8, 0 0 2px #f6f2e8; line-height: 1.15; }
+  .lb i { font-style: normal; display: inline-block; min-width: 17px; height: 17px; line-height: 15px; margin-right: 4px; padding: 0 3px; border: 2px solid #51565b; border-radius: 9px; background: #f6f2e8; text-align: center; text-shadow: none; }
+  .lb small { display: block; color: #6b7177; font-weight: normal; font-size: 9px; letter-spacing: 0; }
+  .lb.spot { color: #8a3f00; } .lb.spot i { border-color: #e8782a; background: #ffe6cf; border-radius: 3px; text-shadow: none; }
+  .lb.ramp { color: #8a3f00; font-size: 10px; } .lb.ramp i { border-color: #e8782a; background: #e8782a; color: #fff; border-radius: 3px; }
+  .lb.poi { font-size: 10px; color: #8d4a57; } .lb.poi i { border-color: #d99aa5; background: #fbe3e6; border-radius: 3px; min-width: 14px; height: 15px; line-height: 12px; }
+  .lb.exit { font-size: 10px; color: #6b7177; } .lb.exit b { border: 1px dashed #80868b; padding: 1px 4px; background: #f6f2e8; text-shadow: none; }
+  .lb.tag { font-size: 12px; color: #51565b; }
+  .lb.area { font-size: 12px; }
+  .lb.area i { background: #51565b; color: #f6f2e8; border-color: #51565b; }
+  #card { position: fixed; right: 12px; top: 92px; width: 340px; max-height: calc(100% - 150px); overflow: auto; z-index: 6; display: none; background: rgba(240,236,226,0.94); border-left: 4px solid #ffa53c; padding: 11px 13px; font-size: 11px; line-height: 1.5; }
+  #card h2 { font-size: 15px; letter-spacing: 1px; margin-bottom: 4px; }
+  #card h3 { font-size: 11px; letter-spacing: 1px; margin: 9px 0 3px; color: #80868b; }
+  #card p { margin: 3px 0; }
+  #card ul { margin: 2px 0 2px 15px; }
+  #card table { width: 100%; border-collapse: collapse; }
+  #card td { padding: 2px 0; border-top: 1px solid #d3d0c7; vertical-align: top; }
+  #card td:first-child { color: #9aa0a4; width: 104px; }
+  #legend { position: fixed; left: 14px; bottom: 34px; z-index: 6; font-size: 10px; color: #6b7177; line-height: 1.55; pointer-events: none; }
+  #legend b { display: inline-block; min-width: 18px; text-align: center; margin-right: 4px; padding: 0 3px; border: 2px solid #51565b; border-radius: 9px; background: #51565b; color: #f6f2e8; font-size: 10px; }
+  #legend b.o { background: #ffe6cf; color: #8a3f00; border: 2px solid #e8782a; border-radius: 3px; }
+  #legend b.r { background: #e8782a; color: #fff; border: 2px solid #e8782a; border-radius: 3px; }
+  #legend b.f { background: #fbe3e6; color: #8d4a57; border: 2px solid #d99aa5; border-radius: 3px; }
+  #caption { position: fixed; left: 0; right: 0; bottom: 0; height: 52px; z-index: 6; text-align: center; font-size: 11px; line-height: 1.35; background: #ece8df; border-top: 3px solid #ffa53c; padding: 5px 12px; pointer-events: none; display: none; overflow: hidden; }
+  #caption b { letter-spacing: 1px; }
+  #err { position: fixed; inset: 0; display: none; place-items: center; color: #ca5a4e; font-size: 14px; text-align: center; padding: 40px; }
+  body.shot #bar, body.shot #keys, body.shot #card { display: none !important; }
+  body.shot #caption { display: block; }
+  body.shot #legend { bottom: 10px; }
+  @media (max-width: 760px) {
+    #title { font-size: 14px; } #sub { display: none; }
+    #bar { max-width: 100%; left: 8px; right: 8px; top: 30px; justify-content: flex-start; } #head { left: 8px; }
+    button { padding: 7px 6px; font-size: 10px; min-width: 26px; }
+    #keys { display: none; }
+    #card { top: auto; bottom: 0; right: 0; left: 0; width: auto; max-height: 46%; border-left: none; border-top: 4px solid #ffa53c; }
+    #legend { display: none; }
+    .lb { font-size: 10px; } .lb small { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="head"><div id="title"></div><div id="sub"></div></div>
+<div id="bar"></div>
+<div id="labels"></div>
+<div id="legend"></div>
+<div id="card"></div>
+<div id="caption"></div>
+<div id="keys"></div>
+<div id="err">Three.js failed to load (js/lib/three.min.js).</div>
+
+<script src="js/lib/three.min.js"></script>
+<script>if (!window.THREE) document.getElementById('err').style.display = 'grid';</script>
+<script>window.__PREVIEW = "b22e26a · 2026-12-12 16:38";</script>
+<script src="maps.fb5d1f3e31.js"></script>
+<script>
+(function () {
+'use strict';
+const PI = Math.PI, Q = new URLSearchParams(location.search), K = MapKit, PAL = K.PAL;
+const KINDS = ['police', 'checkpoint', 'convoy'], KEYS = { police: 'z', checkpoint: 'x', convoy: 'c' };
+const IDS = MapLayouts.ids();
+
+// ── renderer, scene, lights ──
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0xe2ddd0);
+renderer.autoClear = false;
+renderer.info.autoReset = false;
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+const scene = new THREE.Scene();
+const amb = new THREE.AmbientLight(0xffffff, 1.35); scene.add(amb);
+const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(-40, 100, 50); scene.add(key);
+const fill = new THREE.DirectionalLight(0xdfe6ec, 0.4); fill.position.set(30, 40, -60); scene.add(fill);
+// the overhead sees only roofs, which the iso lights wash out: a dimmer set there
+const lit = kind => { amb.intensity = kind === 'top' ? 1.15 : 1.35; key.intensity = kind === 'top' ? 0.9 : 1.0; fill.intensity = kind === 'top' ? 0.3 : 0.4; };
+
+// ── state ──
+const S = { id: Q.get('opt') && IDS.includes(Q.get('opt').toUpperCase()) ? Q.get('opt').toUpperCase() : IDS[0], view: ['iso', 'top', 'both'].includes(Q.get('view')) ? Q.get('view') : 'both',
+    ver: { police: +Q.get('z') || 1, checkpoint: +Q.get('x') || 1, convoy: +Q.get('c') || 1 }, all: Q.get('all') === '1',
+    labels: Q.get('labels') || 'all', card: Q.get('card') != null ? Q.get('card') !== '0' : innerWidth > 760, sheet: Q.get('sheet') || null, yaw: PI / 4,
+    shot: Q.has('shot'), caption: Q.get('caption') || '' };
+if (S.shot) document.body.classList.add('shot');
+const AT = (Q.get('at') || '').split(',').map(Number), ZOOM = +Q.get('zoom') || 1;
+const views = { top: { zoom: ZOOM, px: AT[0] || 0, pz: AT[1] || 0 }, iso: { zoom: ZOOM, px: AT[0] || 0, pz: AT[1] || 0 } };
+
+// ── building the options (once each) ──
+const built = {};
+function ensure(id) {
+    if (built[id]) return built[id];
+    const L = MapLayouts.build(id), g = new THREE.Group();
+    g.add(L.b.bake(THREE)); g.add(L.t.bake(THREE, 0.4));
+    const arm = {}, labs = {};
+    for (const kind of KINDS) arm[kind] = [1, 2, 3].map(v => {
+        const b = new K.Batch(), pose = L.spots[kind][v - 1], lab = MapArmory.build(b, kind, v, pose), gr = b.bake(THREE);
+        labs[kind + v] = lab; gr.visible = false; g.add(gr); return gr;
+    });
+    scene.add(g); g.visible = false;
+    return (built[id] = { L, g, arm, labs, m: L.measure() });
+}
+// the armory sheet: the 9 versions on plain tiles, each in its own frame
+let sheet = null;
+function ensureSheet() {
+    if (sheet) return sheet;
+    const g = new THREE.Group(), items = [];
+    KINDS.forEach((kind, r) => [1, 2, 3].forEach(v => {
+        const ver = MapArmory.KINDS[kind].versions[v - 1], b = new K.Batch(), fp = ver.fp, deck = fp.y === 'deck';
+        b.poly([[-23, -19], [23, -19], [23, 19], [-23, 19]], 0.01, 0xf3ecdb);
+        if (ver.road) { const rz = ver.road.z, hw = ver.road.w / 2; b.poly([[-23, rz - hw], [23, rz - hw], [23, rz + hw], [-23, rz + hw]], 0.06, PAL.street); }
+        if (deck) { b.box(0, 0, 0, 46, 8, 15, 0, PAL.concrete, { edge: true }); b.box(0, 8, 0, 46, 0.02, 13, 0, PAL.deck, {}); for (const dz of [-7, 7]) b.box(0, 8, dz, 46, 0.9, 0.4, 0, PAL.parapet, {}); }
+        const lab = MapArmory.build(b, kind, v, { x: 0, z: 0, rot: 0, y: deck ? 8 : 0 }), gr = b.bake(THREE);
+        g.add(gr); items.push({ kind, v, g: gr, ver, row: r, code: lab.code });
+    }));
+    scene.add(g); g.visible = false;
+    return (sheet = { g, items });
+}
+function placeSheet() {
+    const sh = ensureSheet(), rows = S.sheet === 'all' ? KINDS : [S.sheet];
+    for (const it of sh.items) {
+        const rr = rows.indexOf(it.kind);
+        it.g.visible = rr >= 0;
+        if (rr >= 0) { it.pos = [(it.v - 2) * 50, 0, (rr - (rows.length - 1) / 2) * 44]; it.g.position.set(it.pos[0], 0, it.pos[2]); }
+    }
+}
+
+// ── cameras ──
+const iso = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900), top = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 900);
+const EL = THREE.MathUtils.degToRad(30);
+const center = () => S.sheet ? [0, 0] : [0, 0];
+const world = () => S.sheet ? { half: S.sheet === 'all' ? [78, 66] : [78, 24] } : { half: [147, 147] };
+function fitCam(kind, region) {
+    const a = region.w / region.h, v = views[kind], [cx, cz] = center(), cam = kind === 'iso' ? iso : top;
+    let halfH, halfW;
+    if (kind === 'top') {
+        const [hw, hd] = world().half; halfH = Math.max(hd, hw / a) * 1.03; halfW = halfH * a;
+        if (halfW < hw * 1.03) { halfW = hw * 1.03; halfH = halfW / a; }
+    } else {
+        const [hw, hd] = world().half, pw = (hw + hd) * 0.7072 * 1.04, ph = ((hw + hd) * 0.7072 * Math.sin(EL) + 18) * 1.04;
+        halfH = Math.max(ph, pw / a); halfW = halfH * a;
+        if (halfW < pw) { halfW = pw; halfH = halfW / a; }
+    }
+    halfH /= v.zoom; halfW /= v.zoom;
+    Object.assign(cam, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
+    cam.updateProjectionMatrix();
+    const tx = cx + v.px, tz = cz + v.pz;
+    if (kind === 'top') { cam.position.set(tx, 400, tz); cam.up.set(0, 0, -1); cam.lookAt(tx, 0, tz); }
+    else { const c = Math.cos(EL) * 400; cam.position.set(tx + Math.sin(S.yaw) * c, Math.sin(EL) * 400, tz + Math.cos(S.yaw) * c); cam.up.set(0, 1, 0); cam.lookAt(tx, 0, tz); }
+    cam.updateMatrixWorld();
+    return cam;
+}
+function regions() {
+    const W = innerWidth, H = innerHeight, topPad = S.shot ? 40 : (W > 760 ? 56 : 84), bot = S.shot ? 54 : (W > 760 ? 44 : 6), h = H - topPad - bot;
+    if (S.view === 'top') return { top: { x: 0, y: topPad, w: W, h } };
+    if (S.view === 'iso') return { iso: { x: 0, y: topPad, w: W, h } };
+    if (W >= H * 1.15) return { top: { x: 0, y: topPad, w: W * 0.42, h }, iso: { x: W * 0.42, y: topPad, w: W * 0.58, h } };
+    const h1 = Math.min(h * 0.55, W), h2 = h - h1;
+    return { top: { x: 0, y: topPad, w: W, h: h1 }, iso: { x: 0, y: topPad + h1, w: W, h: h2 } };
+}
+
+// ── labels ──
+const labelsEl = document.getElementById('labels');
+let labelPool = { top: [], iso: [] };
+function labelList() {
+    const out = [];
+    if (S.sheet) {
+        const sh = ensureSheet();
+        for (const it of sh.items) if (it.g.visible) out.push({ cls: 'spot', n: it.code, text: it.ver.name, sub: `${it.ver.fp.w} × ${it.ver.fp.d} m`, x: it.pos[0], y: 16, z: it.pos[2] - it.ver.fp.d / 2 - 3, mode: 'areas' });
+        return out;
+    }
+    const b = ensure(S.id), L = b.L;
+    for (const l of L.labels) out.push({ cls: l.kind, n: l.n, text: l.text, sub: l.sub, x: l.x, y: l.y, z: l.z, mode: l.kind === 'area' ? 'areas' : 'all' });
+    for (const kind of KINDS) for (const v of S.all ? [1, 2, 3] : [S.ver[kind]]) {
+        const lab = b.labs[kind + v], ver = MapArmory.KINDS[kind].versions[v - 1];
+        out.push({ cls: 'spot', n: lab.code, text: ver.name, x: lab.x, y: lab.y, z: lab.z, mode: 'areas' });
+    }
+    return out;
+}
+const tmp = new THREE.Vector3();
+const PRI = { area: 0, spot: 1, exit: 2, tag: 3, ramp: 3, poi: 4 };
+function placeLabels(region, kind, cam, list) {
+    const pool = labelPool[kind], shown = [];
+    while (pool.length < list.length) { const el = document.createElement('div'); labelsEl.appendChild(el); pool.push(el); }
+    list.forEach((l, i) => {
+        const el = pool[i];
+        const show = S.labels !== 'off' && (S.labels === 'all' || l.mode === 'areas');
+        tmp.set(l.x, l.y, l.z).project(cam);
+        const px = region.x + (tmp.x * 0.5 + 0.5) * region.w, py = region.y + (-tmp.y * 0.5 + 0.5) * region.h;
+        if (!show || tmp.x < -1.05 || tmp.x > 1.05 || tmp.y < -1.05 || tmp.y > 1.05) { el.style.display = 'none'; return; }
+        if (el.dataset.k !== l.cls + l.n + l.text + (l.sub || '')) {
+            el.dataset.k = l.cls + l.n + l.text + (l.sub || '');
+            el.className = 'lb ' + l.cls;
+            el.innerHTML = l.cls === 'exit' ? `<b>${l.text}</b>` : `${l.n !== '' && l.n != null ? `<i>${l.n}</i>` : ''}${l.cls === 'ramp' || l.cls === 'poi' ? '' : l.text}${l.sub && l.cls !== 'spot' ? `<small>${l.sub}</small>` : ''}${l.cls === 'spot' && l.sub ? `<small>${l.sub}</small>` : ''}`;
+            if (l.cls === 'ramp' || l.cls === 'poi') el.title = l.text;
+        }
+        el.style.display = 'block'; el.style.left = px + 'px'; el.style.top = py + 'px';
+        shown.push({ el, px, py, w: el.offsetWidth, h: el.offsetHeight, pri: PRI[l.cls] == null ? 3 : PRI[l.cls], i });
+    });
+    for (let i = list.length; i < pool.length; i++) pool[i].style.display = 'none';
+    // keep every label inside its view and off the others: the most important keep their place, the rest slide up or down
+    shown.sort((a, b) => a.pri - b.pri || a.i - b.i);
+    const placed = [], hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const s of shown) {
+        const x0 = region.x + 3, x1 = region.x + region.w - 3, y0 = region.y + 2, y1 = region.y + region.h - 2;
+        const px = Math.min(Math.max(s.px, x0 + s.w / 2), x1 - s.w / 2);
+        let best = null;
+        for (const dy of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) {
+            const py = Math.min(Math.max(s.py + dy * (s.h + 1), y0 + s.h / 2), y1 - s.h / 2);
+            const r = { x: px - s.w / 2, y: py - s.h / 2, w: s.w, h: s.h };
+            if (!placed.some(q => hit(r, q))) { best = { r, px, py }; break; }
+        }
+        if (!best) { const py = Math.min(Math.max(s.py, y0 + s.h / 2), y1 - s.h / 2); best = { r: { x: px - s.w / 2, y: py - s.h / 2, w: s.w, h: s.h }, px, py }; }
+        placed.push(best.r); s.el.style.left = best.px + 'px'; s.el.style.top = best.py + 'px';
+    }
+}
+
+// ── drawing ──
+let region = {};
+function show() {
+    for (const id of IDS) if (built[id]) built[id].g.visible = false;
+    if (sheet) sheet.g.visible = false;
+    if (S.sheet) { placeSheet(); sheet.g.visible = true; return; }
+    const b = ensure(S.id); b.g.visible = true;
+    for (const kind of KINDS) b.arm[kind].forEach((g, i) => { g.visible = S.all || S.ver[kind] === i + 1; });
+}
+function render() {
+    show();
+    region = regions();
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.clear();
+    renderer.info.reset();
+    const list = labelList();
+    for (const kind of ['top', 'iso']) {
+        const r = region[kind];
+        if (!r) { for (const el of labelPool[kind]) el.style.display = 'none'; continue; }
+        const cam = fitCam(kind, r);
+        renderer.setViewport(r.x, innerHeight - r.y - r.h, r.w, r.h); renderer.setScissor(r.x, innerHeight - r.y - r.h, r.w, r.h);
+        lit(kind); renderer.render(scene, cam);
+        placeLabels(r, kind, cam, list);
+    }
+    ui();
+}
+
+// ── the page's texts: bar, keys, legend, card ──
+const bar = document.getElementById('bar'), cardEl = document.getElementById('card'), keysEl = document.getElementById('keys');
+function btn(k, text, cls = '') { return `<button data-k="${k}" class="${cls}" title="${k}">${text}</button>`; }
+function ui() {
+    const sh = !!S.sheet, o = MapLayouts.OPTIONS.find(x => x.id === S.id);
+    document.getElementById('title').textContent = sh ? (S.sheet === 'all' ? 'ARMORY · THE NINE VERSIONS (DEV)' : `ARMORY · ${MapArmory.KINDS[S.sheet].name.toUpperCase()} (DEV)`) : `MAP ${S.id} · ${o.name} (DEV)`;
+    document.getElementById('sub').textContent = sh ? 'One random spot per session: a police box, a checkpoint at the bridge or a crashed convoy. The contents are the same wherever it stands.' : o.line;
+    if (!bar.dataset.built || bar.dataset.sheet !== String(sh)) {
+        bar.dataset.built = 1; bar.dataset.sheet = String(sh);
+        bar.innerHTML = `<div class="grp">${IDS.map((id, i) => btn('opt' + id, id)).join('')}</div><div class="grp">${btn('view', 'VIEW')}${btn('turn', 'TURN')}${btn('labels', 'LABELS')}${btn('card', 'INFO')}</div>` +
+            `<div class="grp">${btn('police', 'POLICE', 'spot')}${btn('checkpoint', 'CHECKPOINT', 'spot')}${btn('convoy', 'CONVOY', 'spot')}${btn('all', 'ALL', 'spot')}${btn('sheet', 'ARMORY SHEET', 'spot')}</div>`;
+    }
+    for (const b of bar.querySelectorAll('button')) {
+        const k = b.dataset.k;
+        b.classList.toggle('on', k.startsWith('opt') ? (!sh && k.slice(3) === S.id) : k === 'all' ? S.all : k === 'sheet' ? sh : k === 'card' ? S.card : false);
+        if (KINDS.includes(k)) b.textContent = `${MapArmory.KINDS[k].name.split(' ')[0]} ${S.ver[k]}`;
+    }
+    keysEl.textContent = '1–5 option · V view · Q E turn · Z X C police / checkpoint / convoy version · [ ] all three · 0 show all nine · L labels · I info · Y armory sheet (Y again: next kind, then back) · drag pans, wheel zooms';
+    const lg = document.getElementById('legend');
+    lg.innerHTML = sh ? '' : '<b>1</b>park <b>2</b>bridge + raised road <b>3</b>lair <b>4</b>villa alleys <b>5</b>market &nbsp; <b class="o">P</b>police <b class="o">K</b>checkpoint <b class="o">C</b>convoy <b class="r">R</b>ramp <b class="f">F</b>foot alley';
+    const cap = document.getElementById('caption');
+    if (S.shot) cap.innerHTML = S.caption || (sh ? '<b>ARMORY</b> · nine versions, one random spot a session' : `<b>${S.id} · ${o.name.toUpperCase()}</b> — ${o.line.split('. ')[0].replace(/\.$/, '')}.`);
+    cardEl.style.display = S.card && !S.shot ? 'block' : 'none';
+    if (S.card) cardEl.innerHTML = sh ? armoryCard() : optionCard(o);
+}
+const m1 = v => v == null ? '—' : v;
+function optionCard(o) {
+    const b = ensure(S.id), m = b.m, c = o.card || {};
+    const kinds = KINDS.map(k => { const v = MapArmory.KINDS[k].versions[S.ver[k] - 1]; return `<li><b>${MapArmory.KINDS[k].code}${S.ver[k]} ${v.name}</b>: ${v.line}</li>`; }).join('');
+    return `<h2>${S.id} · ${o.name}</h2><p>${o.line}</p>
+    <h3>PLAYS WELL</h3><ul>${(c.plays || []).map(x => `<li>${x}</li>`).join('')}</ul>
+    <h3>RISKS</h3><ul>${(c.risks || []).map(x => `<li>${x}</li>`).join('')}</ul>
+    <h3>NUMBERS (this page, measured)</h3><table>
+    <tr><td>buildings</td><td>${m.buildings} (${m.villas} villas, ${m.shops + m.cs + m.pc} shopfronts), ${m.storeys} storeys</td></tr>
+    <tr><td>enterable</td><td>${m.enterable} (${m.enterableStoreys} storeys with an interior)</td></tr>
+    <tr><td>draw calls</td><td>~${m.calls} main pass for the whole quadrant, ~${Math.round(15 + (m.calls - 15) / 3)} in a zoomed-out view (est.); this page, all baked: ${meas.calls}</td></tr>
+    <tr><td>triangles</td><td>${meas.tris} (this page's baked scenery)</td></tr>
+    <tr><td>drift loop</td><td>${m.loopLen} m round; open ground ${m.openArea} m²</td></tr>
+    <tr><td>raised road</td><td>${m.bridgeLen} m, ${m.pillars} pillars</td></tr>
+    <tr><td>setup → lair</td><td>nearest villa ${m1(m.lairNearestVilla)} m, median ${m1(m.lairMedianVilla)} m; ${m.villasWithin80} villas within 80 m</td></tr></table>
+    <h3>ARMORY (shown: the versions picked)</h3><ul>${kinds}</ul>`;
+}
+function armoryCard() {
+    const C = MapArmory.CONTENTS, rows = (S.sheet === 'all' ? KINDS : [S.sheet]);
+    const vs = rows.map(k => MapArmory.KINDS[k].versions.map((v, i) => `<li><b>${MapArmory.KINDS[k].code}${i + 1} ${v.name}</b> (${v.fp.w} × ${v.fp.d} m): ${v.line}<br>guards: ${v.guards}<br>in: ${v.entry}<br>motor pool: ${v.motor}<br>plays: ${v.plays}</li>`).join('')).join('');
+    return `<h2>ARMORY</h2><p>One random spot per session; the contents are the same everywhere.</p>
+    <h3>INSIDE</h3><p>${C.light.join(', ')}.</p><h3>HEAVY (one of each, scarce ammo)</h3><p>${C.heavy.join('; ')}.</p><h3>MOTOR POOL</h3><p>${C.motor.join(', ')}.</p>
+    <h3>HINTS</h3><p>${C.hints.join('; ')}.</p><h3>GUARDS</h3><p>${C.guards.join('; ')}.</p><h3>GETTING IN</h3><p>${C.entry.join('; ')}.</p><h3>THE VERSIONS</h3><ul>${vs}</ul>`;
+}
+
+// ── measuring what this page costs (one iso render of the baked scene) ──
+let meas = { calls: 0, tris: 0 };
+function measure() {
+    show(); const r = { x: 0, y: 0, w: 540, h: 400 }, cam = fitCam('iso', r);
+    renderer.info.reset(); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.render(scene, cam);
+    meas = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+    return meas;
+}
+
+// ── input ──
+function set(o) { const ver = o.ver ? Object.assign({}, S.ver, o.ver) : null; Object.assign(S, o); if (ver) S.ver = ver; render(); }
+function act(k) {
+    if (k.startsWith('opt')) { S.id = k.slice(3); S.sheet = null; }
+    else if (k === 'view') S.view = S.view === 'both' ? 'iso' : S.view === 'iso' ? 'top' : 'both';
+    else if (k === 'turn') S.yaw += PI / 2;
+    else if (k === 'turnback') S.yaw -= PI / 2;
+    else if (k === 'labels') S.labels = S.labels === 'all' ? 'areas' : S.labels === 'areas' ? 'off' : 'all';
+    else if (k === 'card') S.card = !S.card;
+    else if (KINDS.includes(k)) { S.sheet = null; S.ver[k] = S.ver[k] % 3 + 1; S.all = false; }
+    else if (k === 'all') { S.all = !S.all; S.sheet = null; }
+    else if (k === 'same') { const n = S.ver.police % 3 + 1; S.ver = { police: n, checkpoint: n, convoy: n }; S.all = false; }
+    else if (k === 'sheet') { const order = [null, 'all', 'police', 'checkpoint', 'convoy']; S.sheet = order[(order.indexOf(S.sheet) + 1) % order.length]; }
+    render();
+}
+bar.addEventListener('click', e => { const b = e.target.closest('button'); if (b) act(b.dataset.k); });
+addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase(), n = '12345'.indexOf(k);
+    if (n >= 0 && n < IDS.length) act('opt' + IDS[n]);
+    else if (k === 'arrowright' || k === 'arrowleft') act('opt' + IDS[(IDS.indexOf(S.id) + (k === 'arrowright' ? 1 : IDS.length - 1)) % IDS.length]);
+    else if (k === 'v') act('view'); else if (k === 'q') act('turnback'); else if (k === 'e') act('turn');
+    else if (k === 'z') act('police'); else if (k === 'x') act('checkpoint'); else if (k === 'c') act('convoy');
+    else if (k === '[' || k === ']') act('same'); else if (k === '0') act('all');
+    else if (k === 'l') act('labels'); else if (k === 'i') act('card'); else if (k === 'y') act('sheet');
+    else if (k === 'escape') { S.sheet = null; render(); }
+});
+let drag = null;
+const viewAt = (x, y) => { for (const kind of ['top', 'iso']) { const r = region[kind]; if (r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return kind; } return null; };
+renderer.domElement.addEventListener('pointerdown', e => { const k = viewAt(e.clientX, e.clientY); if (k) drag = { k, x: e.clientX, y: e.clientY }; });
+addEventListener('pointerup', () => { drag = null; });
+addEventListener('pointermove', e => {
+    if (!drag) return;
+    const v = views[drag.k], r = region[drag.k], cam = drag.k === 'iso' ? iso : top, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    const sx = (cam.right - cam.left) / r.w, sy = (cam.top - cam.bottom) / r.h;
+    if (drag.k === 'top') { v.px -= dx * sx; v.pz -= dy * sy; }
+    else { const c = Math.cos(S.yaw), s = Math.sin(S.yaw), k = dy * sy / Math.sin(EL); v.px += -dx * sx * c - k * s; v.pz += dx * sx * s - k * c; }
+    render();
+});
+renderer.domElement.addEventListener('wheel', e => {
+    const k = viewAt(e.clientX, e.clientY); if (!k) return;
+    e.preventDefault(); views[k].zoom = Math.min(8, Math.max(0.5, views[k].zoom * Math.exp(-e.deltaY * 0.0012))); render();
+}, { passive: false });
+addEventListener('resize', render);
+
+render(); measure(); render();
+// for headless checks and screenshots
+window.Maps = {
+    S, IDS, set, act, render, measure, ensure, ensureSheet, views, renderer, scene,
+    stats() { const b = ensure(S.id); return { m: b.m, page: meas, labels: b.L.labels.length, spots: b.L.spots, jumps: b.L.jumps.map(j => j.id), feet: b.L.feet.length, exits: b.L.exits.length, lairs: b.L.lairs.length }; },
+    layout(id) { return ensure(id || S.id).L; },
+    reset() { Object.assign(views.top, { zoom: 1, px: 0, pz: 0 }); Object.assign(views.iso, { zoom: 1, px: 0, pz: 0 }); render(); },
+    zoomAt(x, z, zoom) { for (const v of [views.top, views.iso]) Object.assign(v, { zoom, px: x, pz: z }); render(); },
+};
+})();
+</script>
+</body>
+</html>
