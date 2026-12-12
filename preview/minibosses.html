@@ -34,6 +34,15 @@
   #card table { width: 100%; border-collapse: collapse; font-size: 11px; line-height: 1.4; }
   #card td { padding: 3px 0; border-top: 1px solid #d3d0c7; vertical-align: top; }
   #card td:first-child { color: #9aa0a4; letter-spacing: 0; width: 70px; }
+  #card .status { font-size: 11px; font-weight: bold; padding: 3px 6px; margin-bottom: 6px; letter-spacing: 0.5px; }
+  #card .status.pk { background: #dcebdc; color: #2f6f3f; }
+  #card .status.new { background: #fbe6c6; color: #a65a00; }
+  #card .status.skp { background: #dcdad2; color: #6c7075; }
+  .gl .pk { color: #2f8f4a; font-size: 10px; letter-spacing: 1px; border: 1px solid #2f8f4a; padding: 0 3px; margin-left: 4px; }
+  .gl .skp { color: #8a8f93; font-size: 10px; letter-spacing: 1px; border: 1px solid #a9adb0; padding: 0 3px; margin-left: 4px; }
+  #motionbar { position: fixed; left: 44px; bottom: 56px; z-index: 7; display: none; }
+  #motionbar button { font-family: inherit; font-size: 12px; letter-spacing: 1px; color: #51565b; background: #f4f1e8; border: 1px solid #9aa0a4; padding: 5px 10px; margin-right: 6px; cursor: pointer; }
+  #motionbar button:hover { background: #fff; border-color: #c96a00; }
   #hint { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 6; color: #9aa0a4; font-size: 11px; letter-spacing: 1px; white-space: nowrap; }
 </style>
 </head>
@@ -44,9 +53,10 @@
 <div id="keys"></div>
 <div id="labels"></div>
 <div id="card"></div>
+<div id="motionbar"><button id="bWalk" title="W">▶ move: walk, swing, reach (W)</button><button id="bStrip" title="T">frames of the movement (T)</button></div>
 <div id="hint"></div>
 <script src="js/lib/three.min.js"></script>
-<script>window.__PREVIEW = "05fe2f7 · 2026-12-12 17:09";</script>
-<script src="minibosses.853e963598.js"></script>
+<script>window.__PREVIEW = "e641ee4 · 2026-12-12 18:05";</script>
+<script src="minibosses.79d73b21c1.js"></script>
 </body>
 </html>
