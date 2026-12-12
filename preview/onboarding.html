@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Onboarding: the first minute (DEV) preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: #e2ddd0; font-family: 'Courier New', monospace; color: #51565b; -webkit-tap-highlight-color: transparent; }
+  body { min-height: 100%; padding-bottom: 36px; }
+  body:has(#preview) header { top: 12px; }
+  header { position: sticky; top: 0; z-index: 20; background: #ece8df; border-bottom: 3px solid #ffa53c; padding: 8px 14px 7px; }
+  #title { font-size: 17px; letter-spacing: 2px; font-weight: bold; }
+  #sub { color: #70767b; font-size: 11px; line-height: 1.4; margin-top: 2px; max-width: 980px; }
+  #bar { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 6px; align-items: center; }
+  .grp { display: flex; gap: 3px; align-items: center; }
+  .grp > i { font-style: normal; font-size: 10px; color: #9aa0a4; letter-spacing: 1px; margin-right: 3px; }
+  button { font: inherit; font-size: 11px; letter-spacing: 1px; padding: 6px 9px; cursor: pointer; min-width: 30px; border: 2px solid #b4b8ba; background: #ece8df; color: #80868b; }
+  button:hover { border-color: #80868b; color: #51565b; }
+  button.on { border-color: #51565b; background: #51565b; color: #ece8df; }
+  button.sug::after { content: ' ★'; color: #e8782a; }
+  button.on.sug::after { color: #ffd08a; }
+  main { padding: 12px 14px; }
+  .tab { display: none; }
+  .tab.on { display: block; }
+  h2 { font-size: 14px; letter-spacing: 2px; margin: 4px 0 8px; }
+  h3 { font-size: 11px; letter-spacing: 2px; margin: 10px 0 4px; color: #80868b; }
+  p, li { font-size: 12px; line-height: 1.45; }
+  ul { margin: 2px 0 2px 18px; }
+  .note { color: #70767b; font-size: 11px; }
+  .frames { display: flex; flex-wrap: wrap; gap: 18px 24px; align-items: flex-start; }
+  .fwrap { position: relative; }
+  .fcap { font-size: 10px; letter-spacing: 1px; color: #80868b; margin-bottom: 3px; }
+  .fcap b { color: #51565b; }
+  .frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: #e6e2d6; border: 0; }
+  .fwrap .shell { position: relative; border: 3px solid #51565b; border-radius: 14px; background: #2e3236; overflow: hidden; }
+  .fwrap .shell.dk { border-radius: 4px; }
+  .frame svg { display: block; }
+  .tl { display: flex; margin: 6px 0 4px; height: 34px; border: 2px solid #51565b; background: #f6f2e8; }
+  .tl div { position: relative; flex: none; border-right: 1px solid #51565b; font-size: 10px; letter-spacing: 1px; padding: 3px 4px; cursor: pointer; overflow: hidden; white-space: nowrap; color: #70767b; }
+  .tl div.on { background: #51565b; color: #f6f2e8; }
+  .tl div.th { box-shadow: inset 0 -4px 0 #e8782a; }
+  .tl div b { display: block; font-size: 11px; }
+  .marks { position: relative; height: 22px; font-size: 10px; color: #70767b; margin-bottom: 6px; }
+  .marks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; border-left: 2px solid #e8782a; padding: 0 0 0 4px; line-height: 11px; }
+  .marks span.fast { border-color: #4aa3a0; } .marks span.afk { border-color: #ca5a4e; }
+  .card { margin-top: 12px; background: rgba(246,242,232,0.95); border-left: 4px solid #ffa53c; padding: 9px 12px; }
+  .card h2 { margin-top: 0; }
+  .card table { width: 100%; border-collapse: collapse; }
+  .card td { padding: 3px 6px 3px 0; border-top: 1px solid #d3d0c7; vertical-align: top; font-size: 12px; line-height: 1.4; }
+  .card td:first-child { color: #9aa0a4; width: 150px; letter-spacing: 1px; font-size: 11px; }
+  table.grid { border-collapse: collapse; background: #f6f2e8; font-size: 11px; }
+  table.grid th, table.grid td { border: 1px solid #d3d0c7; padding: 3px 6px; text-align: left; vertical-align: top; line-height: 1.35; }
+  table.grid th { background: #ece8df; font-size: 10px; letter-spacing: 1px; color: #70767b; }
+  table.grid td.c { text-align: center; }
+  table.grid td.on { background: #dfeee9; color: #2c6f66; font-weight: bold; }
+  table.grid td.ghost { background: #fff0d8; color: #b8641c; font-weight: bold; }
+  table.grid td.never { background: #f0dcd8; color: #ca5a4e; }
+  table.grid tr.hl td { background: #fff3dc; }
+  .legend { font-size: 11px; color: #70767b; margin: 6px 0; line-height: 1.6; }
+  .legend b { display: inline-block; min-width: 18px; text-align: center; padding: 0 5px; margin-right: 4px; border: 2px solid #51565b; background: #f6f2e8; color: #51565b; }
+  #keys { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; background: #ece8df; border-top: 3px solid #ffa53c; padding: 5px 14px; font-size: 11px; color: #70767b; letter-spacing: 0.5px; }
+  #keys b { color: #51565b; }
+  svg text { font-family: 'Courier New', monospace; }
+  body.shot header #bar, body.shot #keys, body.shot header #sub { display: none; }
+  /* ── the mock game HUD (design space: the phone frame is 874 x 402, the desktop frame 1280 x 720) ── */
+  .h { position: absolute; font-family: 'Courier New', monospace; color: #51565b; letter-spacing: 1px; pointer-events: none; white-space: nowrap; }
+  .h.bar { font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 7px; }
+  .h.bar i { display: block; width: 100%; height: 10px; border: 2px solid #51565b; background: #e2ded4; } .h.bar i b { display: block; height: 100%; background: #ca5a4e; }
+  .h.slot { padding: 5px 8px; border: 2px solid #51565b; background: rgba(236,232,223,0.85); font-size: 11px; font-weight: bold; }
+  .h.slot em { font-style: normal; color: #80868b; margin-left: 6px; }
+  .h.cue { transform: translateX(-50%); padding: 6px 18px; border: 3px solid #51565b; background: rgba(246,242,232,0.95); font-size: 22px; font-weight: bold; letter-spacing: 4px; text-align: center; }
+  .h.cue small { display: block; font-size: 11px; letter-spacing: 2px; color: #80868b; margin-top: 1px; font-weight: normal; }
+  .h.cue.big { font-size: 26px; border-color: #e8782a; }
+  .h.cue .pips { display: inline-flex; gap: 6px; margin-top: 4px; } .h.cue .pips u { width: 13px; height: 13px; border: 2px solid #51565b; border-radius: 50%; text-decoration: none; display: block; }
+  .h.cue .pips u.f { background: #4aa3a0; border-color: #2c6f66; }
+  .h.sub { transform: translateX(-50%); font-size: 13px; font-weight: bold; padding: 3px 11px; background: rgba(46,50,54,0.82); color: #f6f2e8; }
+  .h.sub em { font-style: normal; color: #ff9d90; margin-right: 8px; }
+  .h.key { display: flex; gap: 5px; align-items: center; font-size: 13px; font-weight: bold; transform: translateX(-50%); }
+  .h.key u { text-decoration: none; display: inline-block; min-width: 34px; height: 34px; line-height: 30px; text-align: center; border: 3px solid #51565b; border-bottom-width: 5px; background: #f6f2e8; border-radius: 5px; padding: 0 6px; }
+  .h.key u.lit { background: #ffe6cf; border-color: #e8782a; color: #8a3f00; }
+  .h.key span { margin: 0 8px 0 2px; font-size: 12px; letter-spacing: 2px; background: rgba(246,242,232,0.9); padding: 2px 6px; }
+  .h.chip { padding: 5px 11px; border: 2px solid #51565b; background: rgba(246,242,232,0.94); font-size: 12px; font-weight: bold; letter-spacing: 2px; }
+  .h.chip.lit { border-color: #e8782a; background: #ffe6cf; color: #8a3f00; }
+  .h.round { width: 48px; height: 48px; border-radius: 50%; border: 3px solid #51565b; background: rgba(246,242,232,0.94); text-align: center; font-size: 9px; letter-spacing: 0; font-weight: bold; padding-top: 8px; line-height: 1.1; }
+  .h.round.lit { border-color: #e8782a; background: #ffe6cf; }
+  .h.item { padding: 7px 12px; border: 2px solid #51565b; border-radius: 15px; background: rgba(246,242,232,0.96); font-size: 11px; font-weight: bold; }
+  .h.item.lit { border-color: #e8782a; background: #ffe6cf; color: #8a3f00; }
+  .h.item.dim { color: #9aa0a4; border-color: #b4b8ba; }
+  .h.imugi { transform: translateX(-50%); width: 340px; font-size: 11px; font-weight: bold; }
+  .h.imugi i { display: block; height: 11px; border: 2px solid #51565b; background: #e2ded4; margin-top: 2px; } .h.imugi i b { display: block; height: 100%; background: #6a4f9a; }
+  .h.imugi small { display: block; text-align: center; color: #80868b; font-weight: normal; margin-top: 2px; font-size: 10px; letter-spacing: 1px; }
+  .h.banner { transform: translateX(-50%); font-size: 40px; font-weight: bold; letter-spacing: 7px; color: #ca5a4e; text-shadow: 0 0 6px #fff, 0 0 3px #fff; text-align: center; }
+  .h.title { font-size: 20px; font-weight: bold; letter-spacing: 5px; color: #f6f2e8; text-shadow: 0 0 6px #2e3236, 0 2px 3px #2e3236; }
+  .h.title small { display: block; font-size: 10px; letter-spacing: 2px; font-weight: normal; }
+  .h.panel { background: rgba(236,232,223,0.97); border: 3px solid #51565b; padding: 14px 18px; }
+  .h.stir { font-size: 11px; font-weight: bold; color: #f6f2e8; text-shadow: 0 0 4px #2e3236; text-align: center; transform: translateX(-50%); }
+  .h.btn { padding: 11px 26px; border: 3px solid #51565b; background: #51565b; color: #f6f2e8; font-size: 18px; font-weight: bold; letter-spacing: 4px; text-align: center; }
+  .h.btn.sec { background: rgba(246,242,232,0.96); color: #51565b; font-size: 13px; letter-spacing: 2px; padding: 8px 16px; }
+  .h.btn.go { background: #ca5a4e; border-color: #8c3a31; }
+  .h.safe { border: 1px dashed rgba(255,255,255,0.35); pointer-events: none; }
+  .ghostring { animation: pulse 1.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes pulse { 50% { opacity: 0.45; } }
+</style>
+</head>
+<body>
+<header>
+  <div id="title">THE FIRST MINUTE · ONBOARDING (DEV, design only)</div>
+  <div id="sub">Boot straight into the hunt on map B, teach by doing, almost no reading. Two options, phone and desktop side by side; the START / END / RESTART screens; what the HUD shows when; the one-string title; the loop with its ads and analytics. Nothing in the game loads this page. Control names are today's ("to align" with controlsdesign).</div>
+  <div id="bar"></div>
+</header>
+<main id="main"></main>
+<div id="keys"><b>1-5</b> tab · <b>A B</b> option · <b>← →</b> step · <b>Space</b> play · <b>P</b> phone / desktop only · <b>L</b> legend · query: <b>?tab=1&amp;opt=A&amp;beat=3&amp;shot=1</b></div>
+<script>window.__PREVIEW = "164f97d · 2026-12-12 20:17";</script>
+<script src="onboarding.aa9a8d01c3.js"></script>
+</body>
+</html>
