@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Detection + noise (DEV) preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ece8df; font-family: 'Courier New', monospace; touch-action: none; }
+  canvas { display: block; }
+  #frame { position: fixed; inset: 14px; pointer-events: none; z-index: 5; }
+  .bracket { position: absolute; width: 46px; height: 46px; border: 2px solid #9aa0a4; }
+  .bracket.tl { top: 0; left: 0; border-right: none; border-bottom: none; }
+  .bracket.tr { top: 0; right: 0; border-left: none; border-bottom: none; }
+  .bracket.bl { bottom: 0; left: 0; border-right: none; border-top: none; }
+  .bracket.br { bottom: 0; right: 0; border-left: none; border-top: none; }
+  #title { position: fixed; top: 24px; left: 42px; z-index: 6; pointer-events: none; }
+  #title h1 { color: #51565b; font-size: 26px; letter-spacing: 2px; font-weight: bold; }
+  #title .bar { display: inline-block; margin-left: 12px; padding-left: 12px; border-left: 2px solid #b4b8ba; color: #80868b; font-size: 13px; letter-spacing: 1px; }
+  #keys { position: fixed; top: 62px; left: 44px; z-index: 6; color: #80868b; font-size: 11px; letter-spacing: 1px; line-height: 1.5; pointer-events: none; max-width: 52vw; }
+  #note { position: fixed; top: 122px; left: 44px; z-index: 6; color: #c27712; font-size: 12px; letter-spacing: 1px; pointer-events: none; max-width: 46vw; }
+  #labels { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+  .zl { position: absolute; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; color: #51565b; font-size: 11px; font-weight: bold; letter-spacing: 1px; text-shadow: 0 0 3px #ece8df, 0 0 3px #ece8df; }
+  .zl small { display: block; color: #70767b; font-weight: normal; font-size: 10px; }
+  /* the mock HUD: what the player would see (the real one is DOM too; shapes with the colours, as settings.js's colour-blind markers) */
+  #hud { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+  #alert { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); }
+  #alert, .pill { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border: 2px solid #51565b; background: rgba(236,232,223,0.92); color: #51565b; font-weight: bold; font-size: 14px; letter-spacing: 2px; }
+  #alert .ic, .pill .ic { font-size: 16px; } #alert .n, .pill .n { color: #70767b; font-weight: normal; letter-spacing: 1px; font-size: 12px; }
+  .lv0 { border-color: #3d8fb0 !important; } .lv1 { border-color: #d9b44a !important; } .lv2 { border-color: #e0781e !important; } .lv3 { border-color: #ca4e4e !important; background: rgba(255,232,226,0.95) !important; }
+  #banner { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); font-weight: bold; font-size: 15px; letter-spacing: 3px; color: #3d6f86; text-shadow: 0 0 4px #ece8df; display: none; white-space: nowrap; }
+  #banner.hot { color: #c24e3e; }
+  #miniwrap { position: absolute; top: 20px; right: 20px; width: 150px; }
+  #mini { width: 150px; height: 150px; display: block; border: 2px solid #51565b; background: rgba(236,232,223,0.88); }
+  #heat { display: flex; gap: 2px; margin-top: 4px; } #heat i { flex: 1; height: 7px; background: #cfcac0; border: 1px solid #9aa0a4; } #heat i.on { border-color: #51565b; }
+  #heatname { text-align: right; color: #51565b; font-size: 11px; font-weight: bold; letter-spacing: 2px; margin-top: 2px; }
+  #squad { position: absolute; left: 22px; bottom: 76px; padding: 5px 10px; border: 2px solid #51565b; background: rgba(236,232,223,0.92); color: #51565b; font-weight: bold; font-size: 12px; letter-spacing: 2px; }
+  #squad.loud { border-color: #ca5a4e; color: #a8402f; }
+  #card { position: fixed; right: 42px; top: 205px; width: 400px; max-height: calc(100vh - 290px); overflow-y: auto; z-index: 9; display: none; background: rgba(236,232,223,0.95); border-left: 4px solid #ffa53c; padding: 12px 14px; color: #51565b; touch-action: pan-y; }
+  #card h2 { font-size: 15px; letter-spacing: 1px; } #card h3 { font-size: 10px; letter-spacing: 2px; color: #9aa0a4; margin: 10px 0 3px; }
+  #card table { width: 100%; border-collapse: collapse; font-size: 11px; } #card td { padding: 2px 0; border-top: 1px solid #d3d0c7; vertical-align: top; } #card td:first-child { color: #70767b; width: 94px; font-weight: bold; }
+  #legend { position: fixed; left: 50%; top: 52%; transform: translate(-50%, -50%); z-index: 9; display: none; width: min(94vw, 980px); background: rgba(236,232,223,0.96); border: 2px solid #b4b8ba; padding: 14px 18px; color: #51565b; }
+  #legend h2 { font-size: 13px; letter-spacing: 2px; color: #80868b; margin: 8px 0 6px; } #legend .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #legend .pill { width: fit-content; } #legend small { color: #70767b; font-size: 11px; display: block; font-weight: normal; letter-spacing: 0; max-width: 220px; }
+  #legend .heatb { width: 200px; } #legend .heatb .seg { display: flex; gap: 2px; } #legend .heatb i { flex: 1; height: 9px; border: 1px solid #51565b; }
+  #legend .gly { display: inline-block; min-width: 30px; text-align: center; font-weight: bold; font-size: 22px; padding: 0 4px; border: 2px solid; background: #f4f1ea; margin-right: 6px; }
+  #legend .cls { display: inline-block; width: 74px; height: 74px; border-radius: 50%; border-style: solid; margin-right: 8px; vertical-align: middle; }
+  #bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; width: min(98vw, 1000px); }
+  #bar button { font: bold 11px 'Courier New', monospace; letter-spacing: 1px; padding: 8px 9px; min-width: 40px; cursor: pointer; color: #70767b; background: rgba(236,232,223,0.92); border: 2px solid #b4b8ba; }
+  #bar button.on { color: #51565b; border-color: #ffa53c; background: #fff6e6; } #bar .sep { width: 8px; }
+  @media (max-width: 900px) {
+    #title { top: 14px; left: 24px; } #title h1 { font-size: 16px; } #title .bar { display: block; margin: 2px 0 0; padding: 0; border: none; font-size: 10px; }
+    #keys { display: none; } #note { top: 52px; left: 26px; font-size: 10px; max-width: 50vw; }
+    #miniwrap { width: 96px; top: 12px; right: 12px; } #mini { width: 96px; height: 96px; } #alert { top: 12px; font-size: 11px; padding: 3px 8px; } #alert .n { font-size: 10px; }
+    #banner { top: 44px; font-size: 11px; } #squad { bottom: 52px; left: 12px; font-size: 10px; } #card { left: 10px; right: 10px; width: auto; top: auto; bottom: 90px; max-height: 40vh; }
+    #bar { bottom: 6px; gap: 3px; } #bar button { padding: 6px 6px; min-width: 30px; font-size: 10px; } #bar .sep { display: none; } .zl { font-size: 9px; } .zl small { font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="frame"><div class="bracket tl"></div><div class="bracket tr"></div><div class="bracket bl"></div><div class="bracket br"></div></div>
+<div id="title"><h1>DETECTION<span class="bar" id="subtitle"></span></h1></div>
+<div id="keys">click: make that noise there (1-9 pick) · WASD walk, Shift sprint, C crouch · L quiet / loud · H heat · N cones · T labels · G legend · I numbers · Space pause · R reset · drag pans, scroll zooms</div>
+<div id="note"></div>
+<div id="labels"></div>
+<div id="hud">
+  <div id="alert" class="lv0"><span class="ic">&#9675;</span><span id="alertname">UNSEEN</span><span class="n" id="alertn"></span></div>
+  <div id="banner"></div>
+  <div id="miniwrap"><canvas id="mini" width="300" height="300"></canvas><div id="heat"><i></i><i></i><i></i><i></i></div><div id="heatname">COLD</div></div>
+  <div id="squad">SQUAD &middot; QUIET</div>
+</div>
+<div id="card"></div>
+<div id="legend"></div>
+<div id="bar"></div>
+<script src="js/lib/three.min.js"></script>
+<script>window.__PREVIEW = "98e4fa4 · 2026-12-12 19:10";</script>
+<script src="detection.bfe718af80.js"></script>
+</body>
+</html>
