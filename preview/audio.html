@@ -40,21 +40,19 @@
     <button id="phone">PHONE SPEAKER: OFF</button></div>
   <small>PHONE SPEAKER filters everything the way a phone's speaker does (nothing under ~170 Hz, a push in the middle, nothing above 9 kHz): listen to the roars through it.</small>
   <div id="status">not loaded</div>
-  <h2>THE IMUGI'S ROAR: THREE OPTIONS</h2>
-  <p>Three voices for the same wake roar, big and different, to pick from. Each button plays it where HEARD FROM says (the pad's
+  <div class="pick"><b>THIS ROUND (2026-12-12), YOUR ANSWERS BUILT IN.</b> The Imugi's roar is C, the leviathan's call (below). z_groan keeps only the first of its four. REDONE, listen again:
+    <b>melee_blunt</b> (HITS AND MELEE: a duller, fleshier thump with a short crack, no drum ring), <b>crash</b> and <b>explosion</b> (VEHICLES AND BLASTS: a metal crunch with glass,
+    scrape and debris, no bell; a sharp bang over the low boom, a long rumble and falling-debris tail, louder). The giant's sounds are now a second pack, fetched only when a giant is about (LOAD fetches both here).</div>
+  <h2>THE IMUGI'S ROAR: C, THE LEVIATHAN'S CALL (YOUR PICK)</h2>
+  <p>The Imugi's wake roar, and (in its voice) its hurt cries and its death; A and B are out of the pack. The button plays it where HEARD FROM says (the pad's
      rings: full volume out to 30 u for a giant, silent past 170 u; an arrow at the screen's edge when it is off screen).
-     The shed's scream and the ascension's call (below, under THE IMUGI: VOICES) are already B's and C's voices; once one is picked, the other two leave the pack.</p>
+     The shed's scream (B's voice) and the ascension's call (C's) are below, under THE IMUGI: VOICES.</p>
   <div class="row"><span>HEARD FROM</span><select id="roar-from">
       <option value="0,0">here (centred, full)</option><option value="18,-6">on screen, to the right (18 u)</option>
-      <option value="0,-70">off screen, far (70 u: muffled, an arrow)</option><option value="-120,40">across the map (125 u: faint)</option></select>
-    <button id="roar-turn">A, THEN B, THEN C</button></div>
+      <option value="0,-70">off screen, far (70 u: muffled, an arrow)</option><option value="-120,40">across the map (125 u: faint)</option></select></div>
   <div id="roars"></div>
-  <div class="pick"><b>SUGGESTED PICK: A, THE BELLOW.</b> The Imugi is an old serpent that has not yet become a dragon, so the voice that says size best
-    is the deepest and slowest one: a growl that opens into a roar, ~40 Hz under it (heard as the weight, the rumble the room answers) with more than half its
-    energy at 400–2000 Hz where a phone's speaker can play it, and no harsh top (under 1 % above 2 kHz), so it can be played a lot (each hurt, the death) without wearing.
-    B is the brightest and most piercing (a quarter of it above 2 kHz): the best on a phone speaker, but the most like a creature, so it is the shed's scream,
-    where a scream suits. C is sung (three throats in a chord): the most uncanny and least like an animal, so it is the ascension's call. If you want it
-    scarier at the wake and less huge, take B. These are judged by spectrogram, pitch tracking and band shares: nobody has listened to them yet, you decide.</div>
+  <div class="pick"><b>PICKED: C.</b> Sung: three throats in a chord, a canyon's echo: the most uncanny and least like an animal. The hurt cries and the death were A's timbre and are C's now,
+    so the Imugi has one voice from the wake to its death.</div>
   <div id="board"></div>
 
   <h2>BEDS: LOOPS THAT FOLLOW A PLACE</h2>
@@ -99,19 +97,19 @@
   <div class="row"><span>NOTE</span><select id="pitch"><option value="1">sedan</option><option value="1.35">sports</option><option value="0.75">truck</option></select>
     <button id="engine">ENGINE ON</button></div>
 </main>
-<script>window.__PREVIEW = "a4ce53a · 2026-12-12 23:04";</script>
-<script>window.__SFX = "sfx.ab5b92b235.js";</script>
-<script src="audio.6688a6dbc7.js"></script>
+<script>window.__PREVIEW = "a66ac22 · 2026-12-12 23:26";</script>
+<script>window.__SFX = "sfx.772149a15e.js";window.__SFXG = "sfxg.a3ae02d32d.js";</script>
+<script src="audio.c15eec1958.js"></script>
 <script>
 (function () {
 'use strict';
 const GA = window.GameAudio, $ = id => document.getElementById(id);
 GA.listener = { x: 0, z: 0 };
 const GROUPS = [
-    ['THE DEAD', ['z_groan', 'z_alert', 'z_attack']],
+    ['THE DEAD', ['z_groan', 'z_alert', 'z_attack'], 'z_groan: the first of the four you kept (the others are gone)'],
     ['GUNS', ['gun_pistol', 'gun_rifle', 'gun_smg', 'gun_shotgun', 'gun_heavy']],
-    ['HITS AND MELEE', ['hit', 'melee_fist', 'melee_blunt', 'melee_blade', 'melee_final', 'death', 'clang']],
-    ['VEHICLES AND BLASTS', ['crash', 'horn', 'explosion', 'bang']],
+    ['HITS AND MELEE', ['hit', 'melee_fist', 'melee_blunt', 'melee_blade', 'melee_final', 'death', 'clang'], 'melee_blunt: REDONE (a duller, fleshier thump, a short crack, no drum ring)'],
+    ['VEHICLES AND BLASTS', ['crash', 'horn', 'explosion', 'bang'], 'crash: REDONE (metal crunch, glass, scrape, debris: no bell) · explosion: REDONE (a sharp bang over the low boom, a long rumble and falling-debris tail, louder)'],
     ['THE IMUGI: VOICES', ['imugi_phase', 'imugi_hurt', 'imugi_death', 'dragon_escape'], 'imugi_phase: 1 = the shed (phase 2), 2 = the ascension (phase 3)'],
     ['THE IMUGI: BODY AND MOVES', ['imugi_ambush', 'imugi_creak', 'imugi_squeeze', 'imugi_whoosh', 'imugi_impact', 'imugi_shed'], 'ambush out of the ground · coil crush (creak, squeeze) · tail sweep (whoosh, impact) · the shed'],
     ['THE PEARL', ['pearl_break', 'pearl_tick'], 'pearl_tick: 1 = the tick, 2 = the lower tock'],
@@ -119,26 +117,27 @@ const GROUPS = [
     ['UI', ['ui_click', 'ui_on', 'ui_off', 'ui_open', 'ui_close', 'ui_confirm', 'ui_pickup', 'ui_alarm']],
 ];
 function status() {
-    const P = GA.packInfo;
-    $('status').textContent = GA.loadState === 'ready' ? `${P.sounds} sounds + 2 music layers (+ the giant's, in the sounds) · ${Math.round(P.kb)} KB · played ${GA.stats.played}, ` +
-        `left out by the limits ${GA.stats.dropped}, taken over ${GA.stats.stolen}` : GA.loadState;
+    const P = GA.packInfo, G = GA.giantInfo;
+    $('status').textContent = GA.loadState === 'ready' ? `${P.sounds} sounds + 2 music layers · ${Math.round(P.kb)} KB` +
+        (GA.giantReady ? ` · the giant's pack (fetched when a giant is about): ${G.sounds} sounds · ${Math.round(G.kb)} KB` : ` · the giant's pack: ${GA.giantState}`) +
+        ` · played ${GA.stats.played}, left out by the limits ${GA.stats.dropped}, taken over ${GA.stats.stolen}` : GA.loadState;
 }
 function board() {
-    const P = window.__sfxPack;
+    const P = window.__sfxPack, PG = window.__sfxPackGiant, has = id => (P && P.sounds[id]) || (PG && PG.sounds[id]);
     $('board').innerHTML = GROUPS.map(([g, ids, note]) => `<h2>${g}</h2>` + (note ? `<small>${note}</small><br>` : '') + ids.map(id => {
-        const n = P && P.sounds[id] ? P.sounds[id].d.length : 0;
+        const n = has(id) ? has(id).d.length : 0;
         return `<button data-play="${id}">${id}${n > 1 ? Array.from({ length: n }, (_, i) => `<i data-v="${i}">${i + 1}</i>`).join('') : ''}</button>`;
     }).join('')).join('');
-    $('pad-sound').innerHTML = ['roar_a', 'roar_b', 'roar_c'].concat(GROUPS.flatMap(([, ids]) => ids)).filter(id => !id.startsWith('ui_'))
+    $('pad-sound').innerHTML = ['roar_' + GA.A.ROAR].concat(GROUPS.flatMap(([, ids]) => ids)).filter(id => !id.startsWith('ui_'))
         .map(id => `<option${id === 'z_alert' ? ' selected' : ''}>${id}</option>`).join('');
 }
 board();
-// ── the roar options ──
+// ── the roar (the user picked C; an option shows only while its sound is in the pack: sounds.js ROAR_OPTIONS) ──
 const ROARS = [['a', 'A · THE BELLOW', 'deepest and slowest: a throat as long as a bus'],
                ['b', 'B · THE SCREAM-ROAR', "a dragon's: climbing, rasping, bright"],
-               ['c', "C · THE LEVIATHAN'S CALL", 'sung: three throats in a chord, a canyon\'s echo']];
+               ['c', "C · THE LEVIATHAN'S CALL", "your pick: sung, three throats in a chord, a canyon's echo"]];
 function roars() {
-    $('roars').innerHTML = ROARS.map(([k, name, what]) => {
+    $('roars').innerHTML = ROARS.filter(([k]) => k === GA.A.ROAR || GA.dur('roar_' + k)).map(([k, name, what]) => {
         const d = GA.dur('roar_' + k);
         return `<div class="roar"><button data-roar="${k}">${name}${d ? `<i>${d.toFixed(1)} s</i>` : ''}</button><small>${what}</small></div>`;
     }).join('');
@@ -153,13 +152,6 @@ function roarAt(k) {
     status();
 }
 $('roars').addEventListener('click', e => { const b = e.target.closest('[data-roar]'); if (b) roarAt(b.dataset.roar); });
-let turn = [];
-const stopTurn = () => { turn.forEach(clearTimeout); turn = []; };
-$('roar-turn').onclick = () => {
-    stopTurn(); GA.stopAll();
-    let t = 0;
-    for (const [k] of ROARS) { turn.push(setTimeout(() => roarAt(k), t)); t += (GA.dur('roar_' + k) || 4) * 1000 + 700; }
-};
 $('phone').onclick = () => { GA.unlock(); const on = GA.phoneSim(!GA.phoneSimOn); $('phone').classList.toggle('on', on); $('phone').textContent = 'PHONE SPEAKER: ' + (on ? 'ON' : 'OFF'); };
 
 // ── the beds ──
@@ -230,9 +222,10 @@ $('board').addEventListener('click', e => {
     GA.play(b.dataset.play, e.target.dataset.v != null ? { variant: +e.target.dataset.v } : {});
     status();
 });
-$('load').onclick = () => { GA.unlock(); GA.load().then(() => { board(); roars(); status(); $('load').classList.add('on'); }); status(); };
+// (the game fetches the giant's pack only when a giant is about; the board has no giant, so LOAD fetches both)
+$('load').onclick = () => { GA.unlock(); GA.load().then(() => GA.loadGiant()).then(() => { board(); roars(); status(); $('load').classList.add('on'); }); status(); };
 $('settings').onclick = () => GA.panel(true);
-$('stop').onclick = () => { stopTurn(); stopDemo(); GA.stopAll(); gi.stop(0.3); for (const id in bedsOn) { bedsOn[id].stop(0.2); delete bedsOn[id]; } document.querySelectorAll('[data-bed]').forEach(b => b.classList.remove('on')); };
+$('stop').onclick = () => { stopDemo(); GA.stopAll(); gi.stop(0.3); for (const id in bedsOn) { bedsOn[id].stop(0.2); delete bedsOn[id]; } document.querySelectorAll('[data-bed]').forEach(b => b.classList.remove('on')); };
 $('ad').onclick = () => { GA.adStart(); $('ad').classList.add('on'); setTimeout(() => { GA.adEnd(); $('ad').classList.remove('on'); }, 3000); };
 
 // music
@@ -285,9 +278,10 @@ $('horde').onclick = () => {
 let engineOn = false;
 const eng = { g: { gain: { cancelScheduledValues() {}, setTargetAtTime() {} } }, sg: { gain: { cancelScheduledValues() {}, setTargetAtTime() {} } } };
 $('engine').onclick = () => { GA.unlock(); engineOn = !engineOn; $('engine').classList.toggle('on', engineOn); $('engine').textContent = engineOn ? 'ENGINE OFF' : 'ENGINE ON'; };
-let boarded = false;
+let boarded = false, boardedG = false;
 setInterval(() => {
     if (GA.ready && !boarded) { boarded = true; board(); status(); }
+    if (GA.giantReady && !boardedG) { boardedG = true; board(); roars(); status(); }
     $('speed-v').textContent = (+$('speed').value).toFixed(1) + ' u/s';
     $('threat-v').textContent = GA.threat.toFixed(2);
     const m = GA.music;
