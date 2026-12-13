@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
-<meta name="apple-mobile-web-app-title" content="Giant Hunters preview">
+<meta name="apple-mobile-web-app-title" content="GH PREVIEW">
 <meta name="theme-color" content="#ece8df">
 <link rel="apple-touch-icon" href="icon.png">
 <title>GIANT HUNTERS: K-LEGENDS preview</title>
@@ -98,6 +98,7 @@
   #reticle.head i::after { background: #ca5a4e; }
   #reticle.edge i { opacity: 0.6; }
 </style>
+<link rel="manifest" href="manifest.json">
 </head>
 <body>
 <div id="title"></div>
@@ -137,12 +138,28 @@
 
 <script src="js/lib/three.min.js"></script>
 <script>if (!window.THREE) document.getElementById('err').style.display = 'grid';</script>
-<script>window.__BUILD = "e0926cd · 2026-12-13 10:01 · preview";</script>
-<script>window.__PREVIEW = "e0926cd · 2026-12-13 10:01";</script>
-<script src="game.4437787c81.js"></script>
+<script>window.__BUILD = "66879bf · 2026-12-13 12:15 · preview";</script>
+<script>window.__PREVIEW = "66879bf · 2026-12-13 12:15";</script>
+<script src="game.117562cc69.js"></script>
 <script>
 window.__SFX = "sfx.8bac292fb8.js";
 window.__SFXG = "sfxg.a3ae02d32d.js";
+// the preview's own service worker (./sw.js, scope ./ = the preview folder). The public site's worker may still hold this page on a first
+// visit (its scope is the whole site); this one then takes over, which is not a new version: only a change from this worker's own is.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => {
+  const mine = new URL('sw.js', location.href).href, c0 = navigator.serviceWorker.controller;
+  let had = !!c0 && c0.scriptURL === mine;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; }
+    const b = document.createElement('div'); b.id = 'update';
+    b.textContent = 'NEW VERSION · TAP TO LOAD';
+    b.style.cssText = 'position:fixed;z-index:30;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:8px 14px;' +
+      'border:2px solid #51565b;background:#ece8df;color:#51565b;font:bold 12px Courier New,monospace;letter-spacing:1px';
+    b.addEventListener('click', () => location.reload()); b.addEventListener('touchend', () => location.reload());
+    document.body.appendChild(b);
+  });
+  navigator.serviceWorker.register('sw.js', { scope: './' });
+});
 </script>
 </body>
 </html>

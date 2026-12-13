@@ -1,7 +1,7 @@
 {
-  "name": "GIANT HUNTERS: K-LEGENDS preview",
-  "short_name": "Giant Hunters preview",
-  "start_url": "index.html",
+  "name": "Giant Hunters PREVIEW",
+  "short_name": "GH PREVIEW",
+  "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#ece8df",
@@ -12,5 +12,6 @@
       "sizes": "180x180",
       "type": "image/png"
     }
-  ]
+  ],
+  "scope": "./"
 }
