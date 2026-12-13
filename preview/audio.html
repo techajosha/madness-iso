@@ -28,6 +28,7 @@
   .roar small { display: block; line-height: 15px; }
   .pick { border: 2px solid #ca5a4e; padding: 8px 10px; margin: 4px 0 8px; font-weight: normal; line-height: 17px; color: #51565b; }
   #g-state, #beds-state { font-weight: normal; }
+  button em.mark { font-style: normal; font-size: 9px; color: #ca5a4e; border: 1px solid #ca5a4e; padding: 0 3px; margin-left: 6px; }
 </style>
 </head>
 <body>
@@ -40,7 +41,12 @@
     <button id="phone">PHONE SPEAKER: OFF</button></div>
   <small>PHONE SPEAKER filters everything the way a phone's speaker does (nothing under ~170 Hz, a push in the middle, nothing above 9 kHz): listen to the roars through it.</small>
   <div id="status">not loaded</div>
-  <div class="pick"><b>THIS ROUND (2026-12-12), YOUR ANSWERS BUILT IN.</b> The Imugi's roar is C, the leviathan's call (below). z_groan keeps only the first of its four. REDONE, listen again:
+  <div class="pick"><b>THIS ROUND (2026-12-13), YOUR NOTES BUILT IN.</b> Kept as you had them: the Imugi's roar (C), z_groan (the first), melee_blunt and explosion. Listen again to what changed (each has a REDONE or NEW mark on its button below):
+    <b>crash</b> (VEHICLES AND BLASTS, REDONE again: a low whump and a crack, metal crumpling and tearing in a rough noise, a grinding scrape, a spray of glass, bits settling; no pitched blips),
+    <b>clang</b> (HITS AND MELEE, REDONE: a short, dull metal clank for parries and blocks, a knock and a rattle, nothing rings; it was a bell),
+    <b>helmet_ping</b> (HITS AND MELEE, NEW: a sharp, short metal ping and chip for a hit on a helmet; three pitches) and
+    <b>sentry_down</b> (VEHICLES AND BLASTS, NEW: a sentry destroyed, a metal crunch, then a pop of sparks, then a small bang; not a clang).</div>
+  <div class="pick"><b>LAST ROUND (2026-12-12), YOUR ANSWERS BUILT IN.</b> The Imugi's roar is C, the leviathan's call (below). z_groan keeps only the first of its four. REDONE, listen again:
     <b>melee_blunt</b> (HITS AND MELEE: a duller, fleshier thump with a short crack, no drum ring), <b>crash</b> and <b>explosion</b> (VEHICLES AND BLASTS: a metal crunch with glass,
     scrape and debris, no bell; a sharp bang over the low boom, a long rumble and falling-debris tail, louder). The giant's sounds are now a second pack, fetched only when a giant is about (LOAD fetches both here).</div>
   <h2>THE IMUGI'S ROAR: C, THE LEVIATHAN'S CALL (YOUR PICK)</h2>
@@ -97,9 +103,9 @@
   <div class="row"><span>NOTE</span><select id="pitch"><option value="1">sedan</option><option value="1.35">sports</option><option value="0.75">truck</option></select>
     <button id="engine">ENGINE ON</button></div>
 </main>
-<script>window.__PREVIEW = "e41386b · 2026-12-13 09:32";</script>
-<script>window.__SFX = "sfx.772149a15e.js";window.__SFXG = "sfxg.a3ae02d32d.js";</script>
-<script src="audio.b85820d714.js"></script>
+<script>window.__PREVIEW = "e0926cd · 2026-12-13 10:01";</script>
+<script>window.__SFX = "sfx.8bac292fb8.js";window.__SFXG = "sfxg.a3ae02d32d.js";</script>
+<script src="audio.192f8fb388.js"></script>
 <script>
 (function () {
 'use strict';
@@ -108,8 +114,8 @@ GA.listener = { x: 0, z: 0 };
 const GROUPS = [
     ['THE DEAD', ['z_groan', 'z_alert', 'z_attack'], 'z_groan: the first of the four you kept (the others are gone)'],
     ['GUNS', ['gun_pistol', 'gun_rifle', 'gun_smg', 'gun_shotgun', 'gun_heavy']],
-    ['HITS AND MELEE', ['hit', 'melee_fist', 'melee_blunt', 'melee_blade', 'melee_final', 'death', 'clang'], 'melee_blunt: REDONE (a duller, fleshier thump, a short crack, no drum ring)'],
-    ['VEHICLES AND BLASTS', ['crash', 'horn', 'explosion', 'bang'], 'crash: REDONE (metal crunch, glass, scrape, debris: no bell) · explosion: REDONE (a sharp bang over the low boom, a long rumble and falling-debris tail, louder)'],
+    ['HITS AND MELEE', ['hit', 'melee_fist', 'melee_blunt', 'melee_blade', 'melee_final', 'death', 'clang', 'helmet_ping'], 'clang: REDONE (a short, dull metal clank for parries and blocks; nothing rings) · helmet_ping: NEW (a sharp, short metal ping and chip for a helmet hit) · melee_blunt: REDONE 2026-12-12 (a duller, fleshier thump, a short crack, no drum ring)'],
+    ['VEHICLES AND BLASTS', ['crash', 'sentry_down', 'horn', 'explosion', 'bang'], 'crash: REDONE again 2026-12-13 (a low whump and crack, metal crumpling and tearing, a grinding scrape, glass, bits settling: no pitched blips) · sentry_down: NEW (a metal crunch, a pop of sparks, a small bang) · explosion: REDONE 2026-12-12 (a sharp bang over the low boom, a long rumble and falling-debris tail, louder)'],
     ['THE IMUGI: VOICES', ['imugi_phase', 'imugi_hurt', 'imugi_death', 'dragon_escape'], 'imugi_phase: 1 = the shed (phase 2), 2 = the ascension (phase 3)'],
     ['THE IMUGI: BODY AND MOVES', ['imugi_ambush', 'imugi_creak', 'imugi_squeeze', 'imugi_whoosh', 'imugi_impact', 'imugi_shed'], 'ambush out of the ground · coil crush (creak, squeeze) · tail sweep (whoosh, impact) · the shed'],
     ['THE PEARL', ['pearl_break', 'pearl_tick'], 'pearl_tick: 1 = the tick, 2 = the lower tock'],
@@ -122,11 +128,12 @@ function status() {
         (GA.giantReady ? ` · the giant's pack (fetched when a giant is about): ${G.sounds} sounds · ${Math.round(G.kb)} KB` : ` · the giant's pack: ${GA.giantState}`) +
         ` · played ${GA.stats.played}, left out by the limits ${GA.stats.dropped}, taken over ${GA.stats.stolen}` : GA.loadState;
 }
+const MARKS = { crash: 'REDONE', clang: 'REDONE', helmet_ping: 'NEW', sentry_down: 'NEW' };   // (this round's: the 2026-12-13 notes)
 function board() {
     const P = window.__sfxPack, PG = window.__sfxPackGiant, has = id => (P && P.sounds[id]) || (PG && PG.sounds[id]);
     $('board').innerHTML = GROUPS.map(([g, ids, note]) => `<h2>${g}</h2>` + (note ? `<small>${note}</small><br>` : '') + ids.map(id => {
         const n = has(id) ? has(id).d.length : 0;
-        return `<button data-play="${id}">${id}${n > 1 ? Array.from({ length: n }, (_, i) => `<i data-v="${i}">${i + 1}</i>`).join('') : ''}</button>`;
+        return `<button data-play="${id}">${id}${MARKS[id] ? `<em class="mark">${MARKS[id]}</em>` : ''}${n > 1 ? Array.from({ length: n }, (_, i) => `<i data-v="${i}">${i + 1}</i>`).join('') : ''}</button>`;
     }).join('')).join('');
     $('pad-sound').innerHTML = ['roar_' + GA.A.ROAR].concat(GROUPS.flatMap(([, ids]) => ids)).filter(id => !id.startsWith('ui_'))
         .map(id => `<option${id === 'z_alert' ? ' selected' : ''}>${id}</option>`).join('');
