@@ -1,6 +1,6 @@
-// sw.js — keeps the game on the device (tools/publish.js writes it; 4f6eea3 · 2026-12-14)
-const CACHE = 'madness-' + "f1d0753d43-a654bec3ccd7";
-const FILES = ["./","index.html","game.f1d0753d43.js","sfx.a654be8ff5.js","sfxg.c3ccd76e94.js","js/lib/three.min.js","manifest.json","icon.png"];
+// sw.js — keeps the game on the device (tools/publish.js writes it; 2b7f5d7 · 2026-12-14)
+const CACHE = 'madness-' + "c2f2b916d1-a654bec3ccd7";
+const FILES = ["./","index.html","game.c2f2b916d1.js","sfx.a654be8ff5.js","sfxg.c3ccd76e94.js","js/lib/three.min.js","manifest.json","icon.png"];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(ks => Promise.all(ks.filter(k => k.startsWith('madness-') && k !== CACHE).map(k => caches.delete(k))))
