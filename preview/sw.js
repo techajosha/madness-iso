@@ -1,6 +1,6 @@
-// sw.js — keeps the PREVIEW on the device (tools/publish.js --preview writes it; 4cb301b · 2026-12-15 01:05): its own scope (this folder) and its own caches
-const CACHE = 'ghpreview-' + "bebcd95e55-a654bec3ccd7";
-const FILES = ["./","index.html","game.bebcd95e55.js","sfx.a654be8ff5.js","sfxg.c3ccd76e94.js","js/lib/three.min.js","manifest.json","icon.png"];
+// sw.js — keeps the PREVIEW on the device (tools/publish.js --preview writes it; 708039b · 2026-12-15 02:45): its own scope (this folder) and its own caches
+const CACHE = 'ghpreview-' + "33e3dfe805-a654bec3ccd7";
+const FILES = ["./","index.html","game.33e3dfe805.js","sfx.a654be8ff5.js","sfxg.c3ccd76e94.js","js/lib/three.min.js","manifest.json","icon.png"];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(ks => Promise.all(ks.filter(k => k.startsWith('ghpreview-') && k !== CACHE).map(k => caches.delete(k))))
