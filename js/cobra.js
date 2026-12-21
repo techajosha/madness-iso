@@ -358,6 +358,59 @@ function blend(out, A, B, e, DU, ha, hb) {
     for (let k = 0; k < out.n; k++) if (out.y[k] < 0) out.y[k] = 0;
 }
 
+// cobrahit (part 2): the body FOLLOWS the head. D = the line the pose drew ({ n, x, y, z }, the cobra's frame, the head first, the links about DU); root = { x, z, yaw } where that frame stands in the
+// world; vmax the most a node may change its place this call (m; 0: no holding back, the line is only remembered); free how far (m) from the head the nodes lead (their move is not counted, and they hang
+// from the head: the head and its neck go where the pose puts them). The last line drawn is held where it stands IN THE WORLD (a root that moves or turns does not carry the coil and the tail along
+// rigidly); D is reached from it by blending their HEADINGS (as the settle's blend does: no fold) and the share of the way taken this call is the largest that moves no node past vmax. The head and
+// its neck lead, the rest trails: the tail follows the head's turn, a coil forms by the body coming in behind the head, nothing sweeps through the air. Nothing to hold back (every node within
+// vmax of its place): D is left exactly as it is. Returns how far (m) the most-held node still stands from where D wants it.
+const FADE = 3;                                                                           // m: the neck's hold on the head fades out over this much past `free`
+function slewLine(s, D, root, vmax, free, jump) {
+    const n = D.n, DU = s.C.DU;
+    let F = s.fl && s.fl.n === n ? s.fl : null;
+    if (!F) s.fl = F = { n, ok: false, x: new Float64Array(n), y: new Float64Array(n), z: new Float64Array(n), H: newLine(n), O: newLine(n), M: newLine(n), r0: newLine(n), r1: newLine(n), cw: new Float64Array(n),
+        pa: { psi: new Float64Array(n), phi: new Float64Array(n) }, pb: { psi: new Float64Array(n), phi: new Float64Array(n) }, la: new Float64Array(n), lb: new Float64Array(n) };
+    const c = Math.cos(root.yaw), sn = Math.sin(root.yaw), H = F.H, O = F.O;
+    let left = 0;
+    if (F.ok && vmax > 0) {
+        for (let k = 0; k < n; k++) { const wx = F.x[k] - root.x, wz = F.z[k] - root.z; H.x[k] = wx * c - wz * sn; H.y[k] = F.y[k]; H.z[k] = wx * sn + wz * c; }   // the held line, in this frame
+        if (Math.hypot(D.x[0] - H.x[0], D.z[0] - H.z[0]) > jump) F.ok = false;                  // put down somewhere else: afresh
+    }
+    if (F.ok && vmax > 0) {
+        const k0 = Math.min(n - 1, Math.ceil(free / DU)), v2 = vmax * vmax, cw = F.cw;
+        const ox = D.x[0] - H.x[0], oy = D.y[0] - H.y[0], oz = D.z[0] - H.z[0];                    // the head's step
+        for (let k = 0; k < n; k++) { const u = (k * DU - free) / FADE; cw[k] = u <= 0 ? 1 : u >= 1 ? 0 : 1 - u * u * (3 - 2 * u); }     // how much of it the held line at k takes along
+        const disp = L => { let m = 0; for (let k = k0; k < n; k++) { const dx = L.x[k] - H.x[k] - ox * cw[k], dy = L.y[k] - H.y[k] - oy * cw[k], dz = L.z[k] - H.z[k] - oz * cw[k], d = dx * dx + dy * dy + dz * dz; if (d > m) m = d; } return m; };
+        if (disp(D) > v2) {
+            headings(D, F.pa, DU); headings(H, F.pb, DU);
+            for (let k = 0; k < n - 1; k++) { F.la[k] = len3(D.x[k + 1] - D.x[k], D.y[k + 1] - D.y[k], D.z[k + 1] - D.z[k]); F.lb[k] = len3(H.x[k + 1] - H.x[k], H.y[k + 1] - H.y[k], H.z[k + 1] - H.z[k]); }     // (each link its own length)
+            const raw = (e, X) => {                                                              // X: from D's head, the headings blended e of the way from the held line's to D's, each link its blended length
+                X.x[0] = D.x[0]; X.y[0] = D.y[0]; X.z[0] = D.z[0];
+                for (let k = 1; k < n; k++) {
+                    const psi = lerp(F.pb.psi[k - 1], F.pa.psi[k - 1], e), phi = lerp(F.pb.phi[k - 1], F.pa.phi[k - 1], e), st = lerp(F.lb[k - 1], F.la[k - 1], e), cp = Math.cos(phi) * st;
+                    X.x[k] = X.x[k - 1] + Math.sin(psi) * cp; X.y[k] = X.y[k - 1] + Math.sin(phi) * st; X.z[k] = X.z[k - 1] + Math.cos(psi) * cp;
+                }
+            };
+            // walking headings again is not exact (a near-vertical link has no heading to read: the neck's column), so what the walk misses of the held line (carried by the head as far as the neck)
+            // and of D is kept and shared out by e: O(0) is the held line, O(1) is D, to the float
+            const R0 = F.r0, R1 = F.r1, M = F.M;
+            raw(0, M); for (let k = 0; k < n; k++) { R0.x[k] = H.x[k] + ox * cw[k] - M.x[k]; R0.y[k] = H.y[k] + oy * cw[k] - M.y[k]; R0.z[k] = H.z[k] + oz * cw[k] - M.z[k]; }
+            raw(1, M); for (let k = 0; k < n; k++) { R1.x[k] = D.x[k] - M.x[k]; R1.y[k] = D.y[k] - M.y[k]; R1.z[k] = D.z[k] - M.z[k]; }
+            const mix = e => {
+                raw(e, O);
+                for (let k = 0; k < n; k++) { O.x[k] += (1 - e) * R0.x[k] + e * R1.x[k]; O.y[k] += (1 - e) * R0.y[k] + e * R1.y[k]; O.z[k] += (1 - e) * R0.z[k] + e * R1.z[k]; if (O.y[k] < 0) O.y[k] = 0; }
+            };
+            let e = 1;                                                                           // how much of the way: the displacement grows about in step with it, so a few proportional tries find it
+            for (let i = 0; i < 12; i++) { mix(e); const m = disp(O); if (m <= v2) break; e *= 0.9 * vmax / Math.sqrt(m); if (e < 1e-6) { e = 0; break; } }
+            mix(e);
+            for (let k = 0; k < n; k++) { const dx = D.x[k] - O.x[k], dy = D.y[k] - O.y[k], dz = D.z[k] - O.z[k], d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > left) left = d; D.x[k] = O.x[k]; D.y[k] = O.y[k]; D.z[k] = O.z[k]; }
+        }
+    }
+    for (let k = 0; k < n; k++) { F.x[k] = root.x + D.x[k] * c + D.z[k] * sn; F.y[k] = D.y[k]; F.z[k] = root.z - D.x[k] * sn + D.z[k] * c; }
+    F.ok = true;
+    return left;
+}
+
 const DEF = { rear: 1, hood: -1, strike: 0, swipe: 0, aim: 0, jaw: 0.03, look: 0 };
 // one pose: the centre line (the rear's and the slither's, blended by o.rear), the chain, the frames, the hood's scale
 function poseCore(s, ts, o) {
@@ -411,6 +464,7 @@ function poseTrailCore(s, ts, o, L) {
         if (w <= 0) { const D = s.line; for (let k = 0; k < n; k++) { D.x[k] = B.x[k]; D.y[k] = B.y[k]; D.z[k] = B.z[k]; } }
         else { rearLine(s, ts, P, s.lineA); blend(s.line, s.lineA, B, smooth(w), s.C.DU, s.hA, s.hB); }
     }
+    if (o && o.root) { const FW = s.C.FOLLOW; s.held = slewLine(s, s.line, o.root, o.slew > 0 ? o.slew : 0, FW.FREE, FW.JUMP); }          // cobrahit: the body follows the head
     placeChain(s, s.line);
     frames(s);
     hoodScale(s, P.hood);
@@ -486,7 +540,7 @@ function animCore(name, t, o = {}) {
     return o;
 }
 
-const core = { hoodEase, breath, rig, poseCore, followCore, slitherLine, rearLine, placeChain, frames, hoodScale, animCore, stateParams, prof, smooth, SEGS, newLine, len3, stream, DEF, poseTrailCore, blend, headings };      // cobraplay: poseTrailCore, blend, headings
+const core = { slewLine, hoodEase, breath, rig, poseCore, followCore, slitherLine, rearLine, placeChain, frames, hoodScale, animCore, stateParams, prof, smooth, SEGS, newLine, len3, stream, DEF, poseTrailCore, blend, headings };      // cobraplay: poseTrailCore, blend, headings
 
 
 // ── measuring helpers on the pure chain (a test reads these in a bare Node too) ──
@@ -542,6 +596,373 @@ function anchors(s) {
     }
     return out;
 }
+// ════════════════════════════════════════════════════════════════════════════════════
+// cobrahit (worker cobrahit, 2026-12-22; the user: "hit boxes of the cobra are not great"): THE HIT VOLUMES, pure, in the cobra's own frame (docs/design/cobrahit.md)
+// What a bullet and the aim see of the body, from the SAME arrays the drawn mesh is posed from (F.p / l / u, the hood's sx / sy, the head's yaw / pitch / jaw): so they follow the spine every
+// frame. A link (node j to j + 1) is a swept ellipse: at a point along it the ring is the tube's own (the two nodes' rings blended as the drawn tube blends them: axes l·a, u·b with
+// a = rx · sx + GROW, b = ry · sy + GROW, the dorsal spikes' base UP more on top), with a rounded end cap of CAP · the smaller semi-axis (no gap on the outside of a bend). The hood is the
+// same chain with its live scale, so its volume GROWS with the flare. The head is its own shape in the head's frame (skull stations + a jaw hinged as drawn). Nothing here knows a damage
+// number or a game global. Per-pose work: hitPrep (a few hundred multiplications); a point test is one sphere reject and one ellipse test per link.
+// ════════════════════════════════════════════════════════════════════════════════════
+const H_ST = [[-0.7, 0.95, 0.55, -0.38], [0.2, 1.3, 0.72, -0.42], [1.1, 1.05, 0.66, -0.36], [1.9, 0.72, 0.5, -0.28], [2.6, 0.46, 0.34, -0.2], [3.2, 0.22, 0.16, -0.1]];   // (a copy of geometry()'s ST: z, half-width, top, bottom; tests/cobrahit.js static checks they match)
+const H_JZ = [0.1, 0.8, 1.6, 2.4, 3.0], H_JW = [0.8, 0.72, 0.5, 0.3, 0.14], H_JT = [0.42, 0.46, 0.36, 0.26, 0.16];
+const HEAD_C = [0, -0.2, 1.1], HEAD_R = 3.6;                                  // the head's bounding sphere: its centre in the head frame, its reach (the jaw's swing included)
+function hitInit(s) {
+    const n = s.N, m = n - 1;
+    return s.hv = {
+        at: -1, n: m, p: s.F.p, K: s.C.HIT, step: s.C.HIT.STEP, bis: s.C.HIT.BISECT, hoodEnd: Math.ceil((s.C.HOOD.len + 0.6) / s.seg),
+        a: new Float64Array(n), b: new Float64Array(n), bu: new Float64Array(n), ca: new Float64Array(n),
+        A: new Float64Array(3 * n), B: new Float64Array(3 * n), U: new Float64Array(3 * n),
+        d: new Float64Array(3 * m), dd: new Float64Array(m), idd: new Float64Array(m), dl: new Float64Array(m), sp: new Float64Array(4 * m),
+        sl: s.C.HEAD.L / 3.9, sw: s.C.HEAD.W / 2.7, sh: s.C.HEAD.H / 1.45,
+        c0: new Float64Array(3), c1: new Float64Array(3), c2: new Float64Array(3), o: new Float64Array(3), hc: new Float64Array(3), cj: 1, sj: 0, jaw: 0,
+    };
+}
+// after a pose: the rings' semi-axes now, the links' chords and bounding spheres, the head's frame (and s.hy, which the drawn head turns by: the same rule as refresh)
+function hitPrep(s) {
+    const H = s.hv || hitInit(s);
+    if (H.at === s.posed) return H;
+    H.at = s.posed;
+    const K = H.K, F = s.F, p = F.p, l = F.l, u = F.u, t = F.t, n = s.N, m = n - 1;
+    for (let i = 0; i < n; i++) {
+        const j = 3 * i, a = s.rx[i] * s.sx[i] + K.GROW, b = s.ry[i] * s.sy[i] + K.GROW, bu = b + (i >= H.hoodEnd ? K.UP : 0);
+        H.a[i] = a; H.b[i] = b; H.bu[i] = bu; H.ca[i] = K.CAP * Math.min(a, b);
+        H.A[j] = l[j] * a; H.A[j + 1] = l[j + 1] * a; H.A[j + 2] = l[j + 2] * a;
+        H.B[j] = u[j] * b; H.B[j + 1] = u[j + 1] * b; H.B[j + 2] = u[j + 2] * b;
+        H.U[j] = u[j] * bu; H.U[j + 1] = u[j + 1] * bu; H.U[j + 2] = u[j + 2] * bu;
+    }
+    for (let k = 0; k < m; k++) {
+        const j = 3 * k, dx = p[j + 3] - p[j], dy = p[j + 4] - p[j + 1], dz = p[j + 5] - p[j + 2], dd = dx * dx + dy * dy + dz * dz, dl = Math.sqrt(dd);
+        H.d[j] = dx; H.d[j + 1] = dy; H.d[j + 2] = dz; H.dd[k] = dd; H.idd[k] = 1 / (dd || 1); H.dl[k] = dl;
+        const am = Math.max(H.a[k], H.a[k + 1], H.bu[k], H.bu[k + 1]), cm = Math.max(H.ca[k], H.ca[k + 1]), o = 4 * k;
+        H.sp[o] = p[j] + dx / 2; H.sp[o + 1] = p[j + 1] + dy / 2; H.sp[o + 2] = p[j + 2] + dz / 2; H.sp[o + 3] = dl / 2 + cm + am;
+    }
+    if (t[0] * t[0] + t[2] * t[2] > 1e-6) s.hy = Math.atan2(t[0], t[2]); else if (s.hy === undefined) s.hy = 0;
+    const pitch = clamp(-Math.asin(clamp(t[1], -1, 1)), -0.3, 1.2), cy = Math.cos(s.hy), sn = Math.sin(s.hy), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    H.c0[0] = cy; H.c0[1] = 0; H.c0[2] = -sn; H.c1[0] = sn * sp; H.c1[1] = cp; H.c1[2] = cy * sp; H.c2[0] = sn * cp; H.c2[1] = -sp; H.c2[2] = cy * cp;
+    H.o[0] = p[0]; H.o[1] = p[1]; H.o[2] = p[2];
+    H.jaw = (s.o || DEF).jaw; H.cj = Math.cos(H.jaw); H.sj = Math.sin(H.jaw);
+    for (let k = 0; k < 3; k++) H.hc[k] = H.o[k] + H.c1[k] * HEAD_C[1] + H.c2[k] * HEAD_C[2];
+    return H;
+}
+// is the point in link j's volume (the cobra's frame)? The volume is what the drawn tube is between two rings: {c(t) + a A(t) + b B(t): a² + b² <= 1}, c, A, B blended from node j to j + 1 as
+// the mesh blends its two rings (A = l·a, B = u·b, or u·(b + UP) on the back's side). The point's own t is where it lies in the ring plane there (n(t)·(P - c(t)) = 0, n = A × B: a few
+// Newton steps from the chord's projection); past either end the rest is a rounded cap (CAP). (No sphere reject here: the callers do that.)
+function inSeg(H, j, x, y, z) {
+    const o = 3 * j, p = H.p, A = H.A, B = H.B, dx = H.d[o], dy = H.d[o + 1], dz = H.d[o + 2];
+    const ax = x - p[o], ay = y - p[o + 1], az = z - p[o + 2];
+    const A0x = A[o], A0y = A[o + 1], A0z = A[o + 2], dAx = A[o + 3] - A0x, dAy = A[o + 4] - A0y, dAz = A[o + 5] - A0z;
+    const B0x = B[o], B0y = B[o + 1], B0z = B[o + 2], dBx = B[o + 3] - B0x, dBy = B[o + 4] - B0y, dBz = B[o + 5] - B0z;
+    let t = clamp((ax * dx + ay * dy + az * dz) * H.idd[j], -0.5, 1.5);
+    for (let it = 0; it < 4; it++) {
+        const Ax = A0x + dAx * t, Ay = A0y + dAy * t, Az = A0z + dAz * t, Bx = B0x + dBx * t, By = B0y + dBy * t, Bz = B0z + dBz * t;
+        const nx = Ay * Bz - Az * By, ny = Az * Bx - Ax * Bz, nz = Ax * By - Ay * Bx;                                  // n(t) = A × B
+        const qx = ax - dx * t, qy = ay - dy * t, qz = az - dz * t, f = nx * qx + ny * qy + nz * qz;
+        const mx = (dAy * Bz - dAz * By) + (Ay * dBz - Az * dBy), my = (dAz * Bx - dAx * Bz) + (Az * dBx - Ax * dBz), mz = (dAx * By - dAy * Bx) + (Ax * dBy - Ay * dBx);   // n'(t)
+        const fp = mx * qx + my * qy + mz * qz - (nx * dx + ny * dy + nz * dz);
+        if (!(Math.abs(fp) > 1e-9)) break;
+        const step = f / fp;
+        t = clamp(t - step, -0.6, 1.6);
+        if (Math.abs(step) < 1e-4) break;
+    }
+    const tc = t < 0 ? 0 : t > 1 ? 1 : t;
+    const Ax = A0x + dAx * tc, Ay = A0y + dAy * tc, Az = A0z + dAz * tc;
+    let Bx = B0x + dBx * tc, By = B0y + dBy * tc, Bz = B0z + dBz * tc;
+    const qx = ax - dx * tc, qy = ay - dy * tc, qz = az - dz * tc;
+    const nx = Ay * Bz - Az * By, ny = Az * Bx - Ax * Bz, nz = Ax * By - Ay * Bx, nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    const e = (qx * nx + qy * ny + qz * nz) / nl;                                                                  // out of the ring plane (only past an end: inside, t sits it in the plane)
+    const px = qx - nx / nl * e, py = qy - ny / nl * e, pz = qz - nz / nl * e;
+    const g11 = Ax * Ax + Ay * Ay + Az * Az, r1 = px * Ax + py * Ay + pz * Az;
+    let g12 = Ax * Bx + Ay * By + Az * Bz, g22 = Bx * Bx + By * By + Bz * Bz, r2 = px * Bx + py * By + pz * Bz;
+    let al = (r1 * g22 - r2 * g12) / (g11 * g22 - g12 * g12), be = (g11 * r2 - g12 * r1) / (g11 * g22 - g12 * g12);
+    if (be > 0) {                                                                                                  // the back's side: the top's semi-axis (the spikes' base)
+        const U = H.U; Bx = U[o] + (U[o + 3] - U[o]) * tc; By = U[o + 1] + (U[o + 4] - U[o + 1]) * tc; Bz = U[o + 2] + (U[o + 5] - U[o + 2]) * tc;
+        g12 = Ax * Bx + Ay * By + Az * Bz; g22 = Bx * Bx + By * By + Bz * Bz; r2 = px * Bx + py * By + pz * Bz;
+        al = (r1 * g22 - r2 * g12) / (g11 * g22 - g12 * g12); be = (g11 * r2 - g12 * r1) / (g11 * g22 - g12 * g12);
+    }
+    let r = al * al + be * be;
+    if (r > 1) return false;
+    if (t < 0 || t > 1) { const k = e / (H.ca[j + (t > 0.5 ? 1 : 0)]); r += k * k; }                              // the part of the way past an end: how far out of the ring plane
+    return r <= 1;
+}
+// the head's own shape: the point in the head's frame (x left, y up, z ahead)
+function inSkull(H, x, y, z) {
+    const K = H.K.HEAD, sl = H.sl, z0 = H_ST[0][0] * sl, z1 = H_ST[5][0] * sl;
+    let k = 1;
+    if (z < z0) { const e = z0 - z; if (e >= K.back) return false; k = Math.sqrt(1 - (e / K.back) * (e / K.back)); z = z0; }
+    else if (z > z1) { const e = z - z1; if (e >= K.front) return false; k = Math.sqrt(1 - (e / K.front) * (e / K.front)); z = z1; }
+    const zz = z / sl; let i = 0; while (i < H_ST.length - 2 && zz > H_ST[i + 1][0]) i++;
+    const a = H_ST[i], b = H_ST[i + 1], q = clamp((zz - a[0]) / (b[0] - a[0]), 0, 1);
+    let hw = (a[1] + (b[1] - a[1]) * q) * H.sw, top = (a[2] + (b[2] - a[2]) * q) * H.sh, bot = (a[3] + (b[3] - a[3]) * q) * H.sh;
+    hw += K.x; top += K.top; bot -= K.bot;
+    if (k < 1) { const mid = (top + bot) / 2; hw *= k; top = mid + (top - mid) * k; bot = mid + (bot - mid) * k; }
+    if (y > top || y < bot) return false;
+    const ax = x < 0 ? -x : x, hh = top - bot, m58 = bot + 0.58 * hh, m14 = bot + 0.14 * hh;
+    // the octagon's right half, clockwise from the top: (0.62 hw, top) (hw, m58) (0.82 hw, m14) (0.4 hw, bot): inside = on the right of every edge
+    if ((hw - 0.62 * hw) * (y - top) - (m58 - top) * (ax - 0.62 * hw) > 0) return false;
+    if ((0.82 * hw - hw) * (y - m58) - (m14 - m58) * (ax - hw) > 0) return false;
+    if ((0.4 * hw - 0.82 * hw) * (y - m14) - (bot - m14) * (ax - 0.82 * hw) > 0) return false;
+    return true;
+}
+function headStat(H, z, k) {                                                  // geometry()'s stat(z, k): the skull's half-width (1), top (2) or bottom (3) at z
+    const zz = z / H.sl; let i = 0; while (i < H_ST.length - 2 && zz > H_ST[i + 1][0]) i++;
+    const a = H_ST[i], b = H_ST[i + 1], q = clamp((zz - a[0]) / (b[0] - a[0]), 0, 1);
+    return (a[k] + (b[k] - a[k]) * q) * (k === 1 ? H.sw : H.sh);
+}
+function inJaw(H, x, y, z) {
+    const pad = H.K.JAW, yy = y + 0.3, yj = yy * H.cj + z * H.sj - 0.3, zj = -yy * H.sj + z * H.cj;     // into the jaw's own frame (the hinge turned back)
+    let k = 1, zc = zj;
+    if (zj < H_JZ[0]) { const e = H_JZ[0] - zj; if (e >= pad + 0.3) return false; k = Math.sqrt(1 - (e / (pad + 0.3)) * (e / (pad + 0.3))); zc = H_JZ[0]; }
+    else if (zj > H_JZ[4]) { const e = zj - H_JZ[4]; if (e >= pad + 0.3) return false; k = Math.sqrt(1 - (e / (pad + 0.3)) * (e / (pad + 0.3))); zc = H_JZ[4]; }
+    let i = 0; while (i < 3 && zc > H_JZ[i + 1]) i++;
+    const q = clamp((zc - H_JZ[i]) / (H_JZ[i + 1] - H_JZ[i]), 0, 1), jw = H_JW[i] + (H_JW[i + 1] - H_JW[i]) * q, jt = H_JT[i] + (H_JT[i + 1] - H_JT[i]) * q;
+    const top = headStat(H, zc, 3) + 0.02 + pad, bot = top - pad - jt - pad;
+    if (yj > top || yj < bot) return false;
+    const f = (top - yj) / (top - bot), hw = ((jw + pad) * (1 - f) + (jw * 0.74 + pad) * f) * k;
+    return (x < 0 ? -x : x) <= hw;
+}
+// the point (the cobra's frame) in the head's volume (skull or jaw)?
+function hitHeadPoint(s, x, y, z) {
+    const H = hitPrep(s), rx = x - H.hc[0], ry = y - H.hc[1], rz = z - H.hc[2];
+    if (rx * rx + ry * ry + rz * rz > HEAD_R * HEAD_R) return false;
+    const px = x - H.o[0], py = y - H.o[1], pz = z - H.o[2];
+    const xh = px * H.c0[0] + py * H.c0[1] + pz * H.c0[2], yh = px * H.c1[0] + py * H.c1[1] + pz * H.c1[2], zh = px * H.c2[0] + py * H.c2[1] + pz * H.c2[2];
+    return inSkull(H, xh, yh, zh) || inJaw(H, xh, yh, zh);
+}
+// the first link of j0..j1 whose volume holds the point, or -1
+function hitIn(s, j0, j1, x, y, z) {
+    const H = hitPrep(s), sp = H.sp;
+    for (let j = j0; j <= j1; j++) {
+        const o = 4 * j, dx = x - sp[o], dy = y - sp[o + 1], dz = z - sp[o + 2], r = sp[o + 3];
+        if (dx * dx + dy * dy + dz * dz > r * r) continue;
+        if (inSeg(H, j, x, y, z)) return j;
+    }
+    return -1;
+}
+// a ray (origin, unit direction) through a bounding sphere: [t0, t1] clipped to [0, tmax], or false
+const _iv = { t0: 0, t1: 0 };
+function sphereSpan(ox, oy, oz, dx, dy, dz, cx, cy, cz, r, tmax) {
+    const ex = ox - cx, ey = oy - cy, ez = oz - cz, b = ex * dx + ey * dy + ez * dz, c = ex * ex + ey * ey + ez * ez - r * r, disc = b * b - c;
+    if (disc < 0) return false;
+    const sq = Math.sqrt(disc);
+    let t0 = -b - sq, t1 = -b + sq;
+    if (t1 < 0 || t0 > tmax) return false;
+    if (t0 < 0) t0 = 0; if (t1 > tmax) t1 = tmax;
+    _iv.t0 = t0; _iv.t1 = t1;
+    return true;
+}
+// march a ray through a volume: the first t in [t0, t1] it is inside (a step, then the entry bisected), else Infinity; kind: a link's index, or -1 for the head
+function inVol(H, kind, x, y, z) { return kind >= 0 ? inSeg(H, kind, x, y, z) : headIn(H, x, y, z); }
+function marchVol(H, kind, ox, oy, oz, dx, dy, dz, t0, t1) {
+    const step = H.step, bis = H.bis;
+    if (inVol(H, kind, ox + dx * t0, oy + dy * t0, oz + dz * t0)) return t0;
+    let tp = t0;
+    while (tp < t1) {
+        const t = Math.min(t1, tp + step);
+        if (inVol(H, kind, ox + dx * t, oy + dy * t, oz + dz * t)) {
+            let lo = tp, hi = t;
+            for (let k = 0; k < bis; k++) { const mid = (lo + hi) / 2; if (inVol(H, kind, ox + dx * mid, oy + dy * mid, oz + dz * mid)) hi = mid; else lo = mid; }
+            return hi;
+        }
+        tp = t;
+    }
+    return Infinity;
+}
+function headIn(H, x, y, z) {
+    const px = x - H.o[0], py = y - H.o[1], pz = z - H.o[2];
+    const xh = px * H.c0[0] + py * H.c0[1] + pz * H.c0[2], yh = px * H.c1[0] + py * H.c1[1] + pz * H.c1[2], zh = px * H.c2[0] + py * H.c2[1] + pz * H.c2[2];
+    return inSkull(H, xh, yh, zh) || inJaw(H, xh, yh, zh);
+}
+// the first hit of a ray (origin, UNIT direction, to tmax) with links j0..j1 (head: also the head's shape when `head`): the distance, Infinity if none; hitSeg is where it hit (a link, -1 the head)
+const hitLast = { seg: -2, t: Infinity };
+function hitRay(s, j0, j1, head, ox, oy, oz, dx, dy, dz, tmax) {
+    const H = hitPrep(s), sp = H.sp;
+    let best = tmax === undefined ? Infinity : tmax, seg = -2;
+    for (let j = j0; j <= j1; j++) {
+        const o = 4 * j;
+        if (!sphereSpan(ox, oy, oz, dx, dy, dz, sp[o], sp[o + 1], sp[o + 2], sp[o + 3], best)) continue;
+        const t = marchVol(H, j, ox, oy, oz, dx, dy, dz, _iv.t0, Math.min(_iv.t1, best));
+        if (t < best) { best = t; seg = j; }
+    }
+    if (head && sphereSpan(ox, oy, oz, dx, dy, dz, H.hc[0], H.hc[1], H.hc[2], HEAD_R, best)) {
+        const t = marchVol(H, -1, ox, oy, oz, dx, dy, dz, _iv.t0, Math.min(_iv.t1, best));
+        if (t < best) { best = t; seg = -1; }
+    }
+    hitLast.seg = seg; hitLast.t = seg === -2 ? Infinity : best;
+    return hitLast.t;
+}
+// the world-aligned box of links j0..j1 (or the head: j0 = -1) in a frame turned by yaw (cs = cos, sn = sin) and moved to (ox, oy, oz): out { minX, maxX, minY, maxY, minZ, maxZ }
+function hitBox(s, j0, j1, cs, sn, ox, oy, oz, out) {
+    const H = hitPrep(s), p = H.p;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    const grow = (x, y, z, ex, ey, ez) => { if (x - ex < x0) x0 = x - ex; if (x + ex > x1) x1 = x + ex; if (y - ey < y0) y0 = y - ey; if (y + ey > y1) y1 = y + ey; if (z - ez < z0) z0 = z - ez; if (z + ez > z1) z1 = z + ez; };
+    if (j0 < 0) {                                                             // the head: its box in the head's frame (jaw dropped), 8 corners
+        const jd = Math.max(0, Math.sin(H.jaw)) * 3.4, K = H.K.HEAD, bx = 1.5 * H.sw + K.x, yt = 0.8 * H.sh + K.top, yb = -0.5 * H.sh - K.bot - jd - 0.2, za = -0.7 * H.sl - K.back, zb = 3.2 * H.sl + K.front;
+        for (let q = 0; q < 8; q++) {
+            const x = q & 1 ? bx : -bx, y = q & 2 ? yt : yb, z = q & 4 ? zb : za;
+            const cx = H.o[0] + H.c0[0] * x + H.c1[0] * y + H.c2[0] * z, cy = H.o[1] + H.c0[1] * x + H.c1[1] * y + H.c2[1] * z, cz = H.o[2] + H.c0[2] * x + H.c1[2] * y + H.c2[2] * z;
+            grow(ox + cx * cs + cz * sn, cy + oy, oz - cx * sn + cz * cs, 0, 0, 0);
+        }
+    } else {
+        for (let i = j0; i <= j1 + 1; i++) {
+            const j = 3 * i, A = H.A, B = H.B, U = H.U;
+            const ax = A[j] * cs + A[j + 2] * sn, az = -A[j] * sn + A[j + 2] * cs, ay = A[j + 1];
+            const bx = B[j] * cs + B[j + 2] * sn, bz = -B[j] * sn + B[j + 2] * cs, by = B[j + 1];
+            const ux = U[j] * cs + U[j + 2] * sn, uz = -U[j] * sn + U[j + 2] * cs, uy = U[j + 1];
+            const c = H.ca[i];
+            grow(ox + p[j] * cs + p[j + 2] * sn, p[j + 1] + oy, oz - p[j] * sn + p[j + 2] * cs,
+                Math.sqrt(ax * ax + Math.max(bx * bx, ux * ux)) + c, Math.sqrt(ay * ay + Math.max(by * by, uy * uy)) + c, Math.sqrt(az * az + Math.max(bz * bz, uz * uz)) + c);
+        }
+    }
+    out.minX = x0; out.maxX = x1; out.minY = y0; out.maxY = y1; out.minZ = z0; out.maxZ = z1;
+    return out;
+}
+// the head's middle (the skull's), in the cobra's frame: out { x, y, z }
+function hitHeadAt(s, out) {
+    const H = hitPrep(s), z = 1.25 * H.sl, y = 0.05 * H.sh;
+    out.x = H.o[0] + H.c1[0] * y + H.c2[0] * z; out.y = H.o[1] + H.c1[1] * y + H.c2[1] * z; out.z = H.o[2] + H.c1[2] * y + H.c2[2] * z;
+    return out;
+}
+// AIM, the stick: from the muzzle (mx, my, mz) with the stick pointing (dx, dz) (horizontal, unit), the visible part nearest that line within maxAng (the part's size counts: a wide
+// coil is hit however close its edge is), nearer than maxDist: the first thing a shot at it would hit (a coil in front of the head is what it hits). out { x, y, z, seg, off }
+let _floor = -Infinity, _fx = 0, _fy = 0, _fz = 0, _fs = 0, _fo = 0;                                                          // the ground, in the cobra's frame (the world wrapper sets it: a hit under it is not a hit a shot can make)
+const BEST = 6, _bs = new Float64Array(BEST), _bo = new Float64Array(BEST), _bi = new Int32Array(BEST), _bc = new Float64Array(3 * BEST);
+let _bn = 0;
+function candAdd(score, off, seg, cx, cy, cz) {
+    if (_bn === BEST && score >= _bs[BEST - 1]) return;
+    let k = _bn < BEST ? _bn++ : BEST - 1;
+    while (k > 0 && _bs[k - 1] > score) { _bs[k] = _bs[k - 1]; _bo[k] = _bo[k - 1]; _bi[k] = _bi[k - 1]; _bc[3 * k] = _bc[3 * k - 3]; _bc[3 * k + 1] = _bc[3 * k - 2]; _bc[3 * k + 2] = _bc[3 * k - 1]; k--; }
+    _bs[k] = score; _bo[k] = off; _bi[k] = seg; _bc[3 * k] = cx; _bc[3 * k + 1] = cy; _bc[3 * k + 2] = cz;
+}
+const _hh = { x: 0, y: 0, z: 0 };
+// is the part a shot meets first (link sg, -1 the head) the one aimed at (seg) or one beside it?
+const sameBy = (seg, sg) => (seg < 0 ? sg < 0 || sg <= 2 : sg < 0 ? seg <= 2 : Math.abs(sg - seg) <= 2);
+function hitAimStick(s, mx, my, mz, dx, dz, maxAng, maxDist, out) {
+    const H = hitPrep(s), p = H.p, n = s.N;
+    _bn = 0;
+    const add = (cx, cy, cz, rad, seg) => {
+        const vx = cx - mx, vz = cz - mz, dist = Math.sqrt(vx * vx + vz * vz);
+        if (dist < 0.3 || dist > maxDist) return;
+        const off = Math.max(0, Math.acos(clamp((vx * dx + vz * dz) / dist, -1, 1)) - Math.asin(Math.min(1, rad / dist)));
+        if (off > maxAng) return;
+        candAdd(off / maxAng + dist / maxDist * 0.35, off, seg, cx, cy, cz);
+    };
+    for (let i = 0; i < n; i++) add(p[3 * i], p[3 * i + 1], p[3 * i + 2], Math.max(H.a[i], H.bu[i]), i);
+    hitHeadAt(s, _hh); add(_hh.x, _hh.y, _hh.z, 1.6, -1);
+    let fb = false;                                                                // (the first part a shot meets that is not the one aimed at: what the line of fire hits when none of the parts near it can be seen)
+    for (let k = 0; k < _bn; k++) {
+        const cx = _bc[3 * k], cy = _bc[3 * k + 1], cz = _bc[3 * k + 2], seg = _bi[k], off = _bo[k];
+        let vx = cx - mx, vy = cy - my, vz = cz - mz; const l = Math.sqrt(vx * vx + vy * vy + vz * vz); vx /= l; vy /= l; vz /= l;
+        const t = hitRay(s, 0, n - 2, true, mx, my, mz, vx, vy, vz, l + 4);
+        if (!(t < Infinity) || t < 0.05 || my + vy * t < _floor + 0.02) continue;      // (t < 0.05: the muzzle is inside it: nothing to aim at)
+        if (!sameBy(seg, hitLast.seg)) { if (!fb) { fb = true; _fx = mx + vx * t; _fy = my + vy * t; _fz = mz + vz * t; _fs = hitLast.seg; _fo = off; } continue; }
+        out.x = mx + vx * t; out.y = my + vy * t; out.z = mz + vz * t; out.seg = hitLast.seg; out.off = off;
+        return true;
+    }
+    if (fb) { out.x = _fx; out.y = _fy; out.z = _fz; out.seg = _fs; out.off = _fo; return true; }
+    return false;
+}
+// AIM, the mouse: a ray (origin, unit direction) that passes the body within snap metres of it (without touching) snaps onto the visible part nearest it, if a shot from the muzzle
+// (mx, my, mz; NaN for none) at that point would hit that part (or one beside it: the next part that is, when a coil stands in the way). The nearest few parts by their axes, then each one's true gap:
+// from the axis point toward the ray to where the volume ends. out { x, y, z, seg, gap }
+const MB = 4, _mg = new Float64Array(MB), _mi = new Int32Array(MB), _mq = new Float64Array(3 * MB), _mr = new Float64Array(3 * MB), _mt = new Float64Array(MB);
+// how far from the axis point q along the unit direction u the volume goes on (the first step out of it, bisected); -1 if q itself is not in it
+function exitDist(H, kind, qx, qy, qz, ux, uy, uz, maxT) {
+    if (!inVol(H, kind, qx, qy, qz)) return -1;
+    const step = H.step;
+    let lo = 0, hi = -1;
+    for (let t = step; t < maxT + step; t += step) { const tt = Math.min(t, maxT); if (!inVol(H, kind, qx + ux * tt, qy + uy * tt, qz + uz * tt)) { hi = tt; break; } lo = tt; if (tt >= maxT) break; }
+    if (hi < 0) return maxT;
+    for (let k = 0; k < H.bis; k++) { const m = (lo + hi) / 2; if (inVol(H, kind, qx + ux * m, qy + uy * m, qz + uz * m)) lo = m; else hi = m; }
+    return lo;
+}
+function hitAimRay(s, ox, oy, oz, dx, dy, dz, snap, mx, my, mz, out) {
+    const H = hitPrep(s), p = H.p, n = s.N;
+    let nb = 0;
+    const keep = (gap, seg, qx, qy, qz, rx, ry, rz, rad) => {                       // the MB nearest by the axis estimate, sorted
+        if (nb === MB && gap >= _mg[MB - 1]) return;
+        let k = nb < MB ? nb++ : MB - 1;
+        while (k > 0 && _mg[k - 1] > gap) { _mg[k] = _mg[k - 1]; _mi[k] = _mi[k - 1]; _mt[k] = _mt[k - 1]; for (let c = 0; c < 3; c++) { _mq[3 * k + c] = _mq[3 * k + c - 3]; _mr[3 * k + c] = _mr[3 * k + c - 3]; } k--; }
+        _mg[k] = gap; _mi[k] = seg; _mt[k] = rad; _mq[3 * k] = qx; _mq[3 * k + 1] = qy; _mq[3 * k + 2] = qz; _mr[3 * k] = rx; _mr[3 * k + 1] = ry; _mr[3 * k + 2] = rz;
+    };
+    const near = (qx, qy, qz, rad, seg, tr) => {                                    // the ray's point tr against the axis point q and its radius
+        const rx = ox + dx * tr, ry = oy + dy * tr, rz = oz + dz * tr, ex = rx - qx, ey = ry - qy, ez = rz - qz, dist = Math.sqrt(ex * ex + ey * ey + ez * ez);
+        keep(dist - rad, seg, qx, qy, qz, rx, ry, rz, rad);
+    };
+    for (let j = 0; j < n - 1; j++) {
+        const o = 3 * j, ux = H.d[o], uy = H.d[o + 1], uz = H.d[o + 2], c = H.dd[j];
+        const rx = ox - p[o], ry = oy - p[o + 1], rz = oz - p[o + 2];                // the closest points of the ray and the link's axis
+        const b = dx * ux + dy * uy + dz * uz, d = dx * rx + dy * ry + dz * rz, e = ux * rx + uy * ry + uz * rz, den = c - b * b;
+        let u = den > 1e-9 ? clamp((e - b * d) / den, 0, 1) : 0, tr = b * u - d;
+        if (tr < 0) { tr = 0; u = clamp(e / c, 0, 1); }
+        near(p[o] + ux * u, p[o + 1] + uy * u, p[o + 2] + uz * u, Math.max(H.a[j] + (H.a[j + 1] - H.a[j]) * u, H.bu[j] + (H.bu[j + 1] - H.bu[j]) * u), j, tr);
+    }
+    hitHeadAt(s, _hh);
+    near(_hh.x, _hh.y, _hh.z, 1.5, -1, Math.max(0, (_hh.x - ox) * dx + (_hh.y - oy) * dy + (_hh.z - oz) * dz));
+    // each of them to the volume's true edge on the way to the ray: the gap, the point
+    let nr = 0;
+    const rg = _bs, ri = _bi, rc = _bc;                                              // (the stick's arrays: the two never run at once)
+    for (let k = 0; k < nb; k++) {
+        if (_mg[k] > snap + 1.0) continue;
+        const qx = _mq[3 * k], qy = _mq[3 * k + 1], qz = _mq[3 * k + 2], ex = _mr[3 * k] - qx, ey = _mr[3 * k + 1] - qy, ez = _mr[3 * k + 2] - qz, l = Math.sqrt(ex * ex + ey * ey + ez * ez);
+        let gap = _mg[k], px = qx, py = qy, pz = qz;
+        if (l > 1e-6) {
+            const ux = ex / l, uy = ey / l, uz = ez / l, tau = exitDist(H, _mi[k], qx, qy, qz, ux, uy, uz, Math.min(l, _mt[k] + 1.0));
+            if (tau >= 0) { gap = l - tau; px = qx + ux * tau; py = qy + uy * tau; pz = qz + uz * tau; }
+        }
+        if (!(gap <= snap)) continue;
+        let q = nr++;
+        while (q > 0 && rg[q - 1] > gap) { rg[q] = rg[q - 1]; ri[q] = ri[q - 1]; rc[3 * q] = rc[3 * q - 3]; rc[3 * q + 1] = rc[3 * q - 2]; rc[3 * q + 2] = rc[3 * q - 1]; q--; }
+        rg[q] = gap; ri[q] = _mi[k]; rc[3 * q] = px; rc[3 * q + 1] = py; rc[3 * q + 2] = pz;
+    }
+    let fb = false;
+    for (let k = 0; k < nr; k++) {
+        const bx = rc[3 * k], by = rc[3 * k + 1], bz = rc[3 * k + 2], bj = ri[k];
+        if (by < _floor + 0.02) continue;
+        if (mx !== mx) { out.x = bx; out.y = by; out.z = bz; out.seg = bj; out.gap = rg[k]; return true; }
+        let vx = bx - mx, vy = by - my, vz = bz - mz; const l = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1; vx /= l; vy /= l; vz /= l;
+        const t = hitRay(s, 0, n - 2, true, mx, my, mz, vx, vy, vz, l + 4);          // a shot from the muzzle there: what it meets first (a coil in front of the head)
+        if (!(t < Infinity) || t < 0.05 || my + vy * t < _floor + 0.02) continue;      // (t < 0.05: the muzzle is inside it: nothing to aim at)
+        if (!sameBy(bj, hitLast.seg)) { if (!fb) { fb = true; _fx = mx + vx * t; _fy = my + vy * t; _fz = mz + vz * t; _fs = hitLast.seg; _fo = rg[k]; } continue; }
+        out.x = mx + vx * t; out.y = my + vy * t; out.z = mz + vz * t; out.seg = hitLast.seg; out.gap = rg[k];
+        return true;
+    }
+    if (fb) { out.x = _fx; out.y = _fy; out.z = _fz; out.seg = _fs; out.gap = _fo; return true; }
+    return false;
+}
+// ── the same in the WORLD's frame: f = { x, z, cs, sn, dep } is where its root stands (x, z), cos / sin of its yaw and how far it sits down (the root's y is -dep): what the fight's covers call ──
+function hitWorldPoint(s, f, j0, j1, head, x, y, z) {
+    const dx = x - f.x, dz = z - f.z, xc = dx * f.cs - dz * f.sn, zc = dx * f.sn + dz * f.cs, yc = y + f.dep;
+    return head ? hitHeadPoint(s, xc, yc, zc) : hitIn(s, j0, j1, xc, yc, zc) >= 0;
+}
+function hitWorldRay(s, f, j0, j1, head, ox, oy, oz, dx, dy, dz, tmax) {
+    const ex = ox - f.x, ez = oz - f.z;
+    return hitRay(s, j0, j1, head, ex * f.cs - ez * f.sn, oy + f.dep, ex * f.sn + ez * f.cs, dx * f.cs - dz * f.sn, dy, dx * f.sn + dz * f.cs, tmax);
+}
+const _wc = { x: 0, y: 0, z: 0, seg: 0, off: 0, gap: 0 };
+// the stick's aim in the world: the muzzle (mx, my, mz), the stick's plan direction (dx, dz) → out { x, y, z, seg } in the world, or false
+function hitWorldAimStick(s, f, mx, my, mz, dx, dz, maxAng, maxDist, out) {
+    const ex = mx - f.x, ez = mz - f.z;
+    _floor = f.dep;
+    const okS = hitAimStick(s, ex * f.cs - ez * f.sn, my + f.dep, ex * f.sn + ez * f.cs, dx * f.cs - dz * f.sn, dx * f.sn + dz * f.cs, maxAng, maxDist, _wc);
+    _floor = -Infinity;
+    if (!okS) return false;
+    out.x = f.x + _wc.x * f.cs + _wc.z * f.sn; out.y = _wc.y - f.dep; out.z = f.z - _wc.x * f.sn + _wc.z * f.cs; out.seg = _wc.seg;
+    return true;
+}
+// the mouse's: a ray (origin, unit direction), the muzzle (NaN x for none) → out in the world, or false
+function hitWorldAimRay(s, f, ox, oy, oz, dx, dy, dz, snap, mx, my, mz, out) {
+    const ex = ox - f.x, ez = oz - f.z, hasM = mx === mx, mex = hasM ? mx - f.x : 0, mez = hasM ? mz - f.z : 0;
+    _floor = f.dep;
+    const okR = hitAimRay(s, ex * f.cs - ez * f.sn, oy + f.dep, ex * f.sn + ez * f.cs, dx * f.cs - dz * f.sn, dy, dx * f.sn + dz * f.cs, snap,
+        hasM ? mex * f.cs - mez * f.sn : NaN, hasM ? my + f.dep : 0, hasM ? mex * f.sn + mez * f.cs : 0, _wc);
+    _floor = -Infinity;
+    if (!okR) return false;
+    out.x = f.x + _wc.x * f.cs + _wc.z * f.sn; out.y = _wc.y - f.dep; out.z = f.z - _wc.x * f.sn + _wc.z * f.cs; out.seg = _wc.seg;
+    return true;
+}
+// a point of the cobra's frame in the world
+function hitToWorld(f, x, y, z, out) { out.x = f.x + x * f.cs + z * f.sn; out.y = y - f.dep; out.z = f.z - x * f.sn + z * f.cs; return out; }
 // what the config's CONDITIONS read (the fact names), now
 function facts(s) {
     const o = s.o || DEF, i = Math.round(s.clubAt + (s.N - 1 - s.clubAt) * 0.45), y = s.F.p[3 * i + 1] - s.ry[i];
@@ -1106,7 +1527,69 @@ function dispose(s) {
     if (s.root && s.root.parent) s.root.parent.remove(s.root);
     if (s.batch) for (const k in s.batch.geos) s.batch.geos[k].dispose();
     if (s.mats) for (const k in s.mats) s.mats[k].dispose();
+    if (s.viz) { s.viz.mesh.geometry.dispose(); s.viz.mesh.material.dispose(); if (s.viz.mesh.parent) s.viz.mesh.parent.remove(s.viz.mesh); s.viz = null; }   // cobrahit
     s.batch = null;
+}
+// ── cobrahit: the hit volumes drawn over the body (DEV: ?hitdebug=1, the fight file's hitDebug(on); never on unless asked) ──
+// In the cobra's own frame as a child of s.root (so it carries the fight's place and yaw): a ring at every node (the volume's own axes, the top's UP included), four ribs a link, the skull's
+// stations and the jaw's, coloured by part (hood magenta, neck orange, coils green, tail blue, head red, jaw dark red); depth test off, so it shows through the body (that is the point).
+const VIZ_COL = { hood: [1, 0.2, 0.9], neck: [1, 0.65, 0.1], coils: [0.2, 1, 0.3], tail: [0.2, 0.6, 1], head: [1, 0.15, 0.15], jaw: [0.7, 0, 0.25] };
+function vizKind(s, i) { return i <= 12 ? 'hood' : i <= 23 ? 'neck' : i < s.clubAt ? 'coils' : 'tail'; }
+function vizOn(s, on) {
+    if (!TH) return null;
+    if (!on) { if (s.viz) s.viz.mesh.visible = false; return s.viz || null; }
+    if (s.viz) { s.viz.mesh.visible = true; vizUpdate(s); return s.viz; }
+    return quiet(() => {
+        const n = s.N, RG = 16, HS = H_ST.length, JS = H_JZ.length;
+        const count = n * RG * 2 + (n - 1) * 4 * 2 + HS * 8 * 2 + (HS - 1) * 8 * 2 + JS * 4 * 2 + (JS - 1) * 4 * 2;
+        const pos = new Float32Array(3 * count), col = new Float32Array(3 * count);
+        let k = 0;
+        const paint = (c, v) => { for (let q = 0; q < v; q++) { col[3 * (k + q)] = c[0]; col[3 * (k + q) + 1] = c[1]; col[3 * (k + q) + 2] = c[2]; } k += v; };
+        for (let i = 0; i < n; i++) paint(VIZ_COL[vizKind(s, i)], RG * 2);
+        for (let j = 0; j < n - 1; j++) paint(VIZ_COL[vizKind(s, j)], 8);
+        paint(VIZ_COL.head, HS * 16 + (HS - 1) * 16); paint(VIZ_COL.jaw, JS * 8 + (JS - 1) * 8);
+        const g = new TH.BufferGeometry();
+        g.setAttribute('position', new TH.BufferAttribute(pos, 3)); g.setAttribute('color', new TH.BufferAttribute(col, 3));
+        const m = new TH.LineSegments(g, new TH.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
+        m.frustumCulled = false; m.renderOrder = 999; m.name = 'cobra-hitviz';
+        s.root.add(m);
+        s.viz = { mesh: m, pos, count };
+        vizUpdate(s);
+        return s.viz;
+    });
+}
+function vizUpdate(s) {
+    const V = s.viz;
+    if (!V || !V.mesh.visible) return;
+    const H = hitPrep(s), pos = V.pos, p = H.p, n = s.N, RG = 16, ring = new Float64Array(3 * RG);
+    let k = 0;
+    const put = (x, y, z) => { pos[k++] = x; pos[k++] = y; pos[k++] = z; };
+    const seg = (a, b) => { put(a[0], a[1], a[2]); put(b[0], b[1], b[2]); };
+    const ringPts = i => {
+        const j = 3 * i;
+        for (let q = 0; q < RG; q++) {
+            const th = TAU * q / RG, sn = Math.sin(th), cs = Math.cos(th), V2 = cs > 0 ? H.U : H.B;
+            ring[3 * q] = p[j] + H.A[j] * sn + V2[j] * cs; ring[3 * q + 1] = p[j + 1] + H.A[j + 1] * sn + V2[j + 1] * cs; ring[3 * q + 2] = p[j + 2] + H.A[j + 2] * sn + V2[j + 2] * cs;
+        }
+    };
+    for (let i = 0; i < n; i++) {
+        ringPts(i);
+        for (let q = 0; q < RG; q++) { const r = (q + 1) % RG; put(ring[3 * q], ring[3 * q + 1], ring[3 * q + 2]); put(ring[3 * r], ring[3 * r + 1], ring[3 * r + 2]); }
+    }
+    const rb = new Float64Array(3 * 4 * n);
+    for (let i = 0; i < n; i++) { ringPts(i); for (let q = 0; q < 4; q++) { rb[12 * i + 3 * q] = ring[3 * 4 * q]; rb[12 * i + 3 * q + 1] = ring[3 * 4 * q + 1]; rb[12 * i + 3 * q + 2] = ring[3 * 4 * q + 2]; } }
+    for (let j = 0; j < n - 1; j++) for (let q = 0; q < 4; q++) put(rb[12 * j + 3 * q], rb[12 * j + 3 * q + 1], rb[12 * j + 3 * q + 2]), put(rb[12 * j + 12 + 3 * q], rb[12 * j + 13 + 3 * q], rb[12 * j + 14 + 3 * q]);
+    // the head: the skull's stations (with the pads) and the jaw's, in the head's frame, put in the cobra's
+    const K = H.K, toC = (x, y, z) => [H.o[0] + H.c0[0] * x + H.c1[0] * y + H.c2[0] * z, H.o[1] + H.c0[1] * x + H.c1[1] * y + H.c2[1] * z, H.o[2] + H.c0[2] * x + H.c1[2] * y + H.c2[2] * z];
+    const sk = H_ST.map(q => { const hw = q[1] * H.sw + K.HEAD.x, top = q[2] * H.sh + K.HEAD.top, bot = q[3] * H.sh - K.HEAD.bot, hh = top - bot, m = a => bot + a * hh, z = q[0] * H.sl;
+        return [[hw * 0.62, top, z], [hw, m(0.58), z], [hw * 0.82, m(0.14), z], [hw * 0.4, bot, z], [-hw * 0.4, bot, z], [-hw * 0.82, m(0.14), z], [-hw, m(0.58), z], [-hw * 0.62, top, z]].map(v => toC(v[0], v[1], v[2])); });
+    for (let i = 0; i < sk.length; i++) for (let q = 0; q < 8; q++) seg(sk[i][q], sk[i][(q + 1) % 8]);
+    for (let i = 0; i < sk.length - 1; i++) for (let q = 0; q < 8; q++) seg(sk[i][q], sk[i + 1][q]);
+    const jp = H.K.JAW, jawC = (x, y, z) => { const yy = y + 0.3; return toC(x, yy * H.cj - z * H.sj - 0.3, yy * H.sj + z * H.cj); };
+    const jw = H_JZ.map((z, q) => { const top = headStat(H, z, 3) + 0.02 + jp, bot = top - H_JT[q] - 2 * jp, w = H_JW[q] + jp, w2 = H_JW[q] * 0.74 + jp; return [jawC(-w, top, z), jawC(w, top, z), jawC(w2, bot, z), jawC(-w2, bot, z)]; });
+    for (let i = 0; i < jw.length; i++) for (let q = 0; q < 4; q++) seg(jw[i][q], jw[i][(q + 1) % 4]);
+    for (let i = 0; i < jw.length - 1; i++) for (let q = 0; q < 4; q++) seg(jw[i][q], jw[i + 1][q]);
+    V.mesh.geometry.attributes.position.needsUpdate = true;
 }
 // its sizes (the pose is put back after): { length, thick, hoodW, rearTop, rearTurns, coilR, reach, slitherTop, club }
 function measure(s) {
@@ -1129,8 +1612,9 @@ function measure(s) {
     return out;
 }
 
-Object.assign(core, { crossing, links, bend, anchors, facts });
-const api = { N, core, hoodEase, geometry, rig, build, pose, poseTrail, follow, refresh, bound, anchors, facts, measure, dispose, crossing, links, bend, textures, anim: animCore, SEGS, DEF, PARTS: N.PARTS, CONDITIONS: N.CONDITIONS };
+const hit = { viz: vizOn, vizUpdate, prep: hitPrep, point: hitIn, headPoint: hitHeadPoint, ray: hitRay, box: hitBox, headAt: hitHeadAt, aimStick: hitAimStick, aimRay: hitAimRay, worldPoint: hitWorldPoint, worldRay: hitWorldRay, worldAimStick: hitWorldAimStick, worldAimRay: hitWorldAimRay, toWorld: hitToWorld, last: hitLast, ST: H_ST, JZ: H_JZ, JW: H_JW, JT: H_JT, headStat, HEAD_R };   // cobrahit
+Object.assign(core, { crossing, links, bend, anchors, facts, hit });
+const api = { N, core, hoodEase, geometry, rig, build, pose, poseTrail, follow, refresh, bound, anchors, facts, measure, dispose, crossing, links, bend, textures, anim: animCore, SEGS, DEF, hit, PARTS: N.PARTS, CONDITIONS: N.CONDITIONS };
 if (typeof window !== 'undefined') window.Cobra = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -110,6 +110,33 @@ const N = {
         coils:  { weak: false, node: [24, 52], dmg: 0.12, dmgWhen: [], exposedWhen: [], bare: 0, effect: [], reach: 0 },
         tail_club: { weak: true, node: 'club', dmg: 1, dmgWhen: [], exposedWhen: ['tail_up', 'reeling'], effect: [{ kind: 'weaken', move: 'swipe' }], reach: 8 },
     },
+    // ── cobrahit (worker cobrahit, 2026-12-22; the user: "hit boxes of the cobra are not great"): the HIT VOLUMES, what a bullet and the aim see of the body ──
+    // One swept ellipse a link of the spine (the visible tube's own ring: rx · the hood's scale, ry · its flattening, + GROW), an end cap, the head's own
+    // skull + jaw shapes in the head's frame; metres, the cobra's frame; cobra.js `hitPrep` reads this table. No damage number is here: WHERE a hit lands only.
+    HIT: {
+        GROW: 0.1,            // every ring's two semi-axes grown by this (the 16-gon's corners, the scales' relief, a flat-shaded edge)
+        UP: 0.22,             // the dorsal spikes: the top semi-axis grown this much more on the links from the hood's end back (the spikes' base, a quarter of their length)
+        CAP: 0.6,             // a link's end cap: its semi-axis along the body, this much of the smaller ring semi-axis there (no gap on the outside of a bend)
+        HEAD: { x: 0.2, top: 0.3, bot: 0.12, front: 0.15, back: 0.45 },   // the skull's pads: sideways (brow, cheek plates), over (crest, horns), under, past the snout, behind (crest and horn roots)
+        JAW: 0.1,             // the lower jaw's pad all round
+        STEP: 0.12,           // a ray's march (m) through a link's volume, then BISECT halvings of the last step
+        BISECT: 7,
+        SNAP: 1.4,            // aim: how far (m) a mouse ray may pass the visible body and still snap onto it
+        VISIBLE: 0.6,         // aim: a part counts as the first thing in the line of fire when the first volume on it is within this many metres of the part's own point
+    },
+    // ── cobrahit, part 2 (the user, planner note 0220: "the Imugi had much better hit boxes and movements than the cobra"): the body FOLLOWS the head's path, never whips ──
+    // The Imugi's body is a chain on the head's trail: every link keeps its length and no node ever moves faster than the head leads it. The cobra's slither already is that (the same trail);
+    // what was not: the settle and the unsettle blended the whole 50 m between the trail and the coil, so the tail swept through the air at up to 70 m/s (1.1 m a tick, 30 % stretched links),
+    // and the reared coil turned rigidly about its column the moment its target moved a degree. `poseTrail` now holds the line it drew where it stands in the world and lets every node
+    // move toward where the pose wants it by at most V a tick (the head and its neck lead), by blending its headings (every link keeps its length) with the head put where the pose has it. Metres, per 1/60 s tick.
+    FOLLOW: {
+        V: 0.4,               // the most a node's place changes shape a tick (30 m/s; sliding along the path with the head is free) while it slithers, settles, unsettles or turns: the old tail swept at 70 m/s, the Imugi's head rushing does 15
+        V_OUT: 1.0,           // (0.9 until the hunt speed went 5.0 > 6.5 m/s: 0.9 then bends the unsettle 90°, 1.0 holds it at 84°) the same while it unwinds back onto its trail (unsettle, hunt): the coil has the whole way to cover, held tighter it would trail knotted behind the head
+        FREE: 12,             // metres from the head: the head and its neck lead (the neck is nodes 4-19, about 3-13 m down): only the coil and the tail trail
+        JUMP: 10,             // the head stands this many metres from where the held line had it (put down somewhere else): no holding back, the line starts afresh
+        NECK_FIRST: 0.55,     // the reared coil turns to face its target only once the target is past this share of the neck's reach (the bearing the neck turns the head to): the neck bends first
+        NECK_EASE: 0.2,       // and the coil's turn builds up over this share of the reach past that (no start-stop)
+    },
 };
 
 // ── the check: a bad table fails the page loudly ──
@@ -169,6 +196,12 @@ function check(c) {
         const n = p.node;
         if (!(typeof n === 'string' && ['head', 'mark', 'club'].includes(n)) && !(Array.isArray(n) && n.length === 2 && Number.isInteger(n[0]) && Number.isInteger(n[1]) && n[0] >= 0 && n[1] > n[0])) fail('PARTS.' + id + '.node: head | mark | club | [first node, last node]');
     }
+    const HT = c.HIT;                                                                       // cobrahit
+    if (!(HT && HT.GROW > 0 && HT.GROW <= 0.4 && HT.UP >= 0 && HT.UP <= 0.6 && HT.CAP > 0.2 && HT.CAP <= 1 && HT.JAW >= 0 && HT.JAW <= 0.4)) fail('HIT: 0 < GROW <= 0.4, 0 <= UP <= 0.6, 0.2 < CAP <= 1, 0 <= JAW <= 0.4');
+    if (!(HT.HEAD && ['x', 'top', 'bot', 'front', 'back'].every(k => isNum(HT.HEAD[k]) && HT.HEAD[k] >= 0 && HT.HEAD[k] <= 1))) fail('HIT.HEAD: x, top, bot, front, back in 0..1 m');
+    if (!(HT.STEP >= 0.03 && HT.STEP <= 0.3 && Number.isInteger(HT.BISECT) && HT.BISECT >= 3 && HT.BISECT <= 12 && HT.SNAP > 0 && HT.SNAP <= 4 && HT.VISIBLE > 0 && HT.VISIBLE <= 2)) fail('HIT: STEP 0.03..0.3 m, BISECT 3..12, SNAP 0..4 m, VISIBLE 0..2 m');
+    const FW = c.FOLLOW;                                                                    // cobrahit
+    if (!(FW && FW.V > 0.05 && FW.V <= 1 && FW.V_OUT >= FW.V && FW.V_OUT <= 2 && FW.FREE >= 0 && FW.FREE <= 20 && FW.JUMP >= 2 && FW.JUMP <= 40 && FW.NECK_FIRST >= 0.1 && FW.NECK_FIRST < 0.95 && FW.NECK_EASE > 0 && FW.NECK_FIRST + FW.NECK_EASE <= 1)) fail('FOLLOW: 0.05 < V <= 1 m a tick, V <= V_OUT <= 2, FREE 0..20 m, JUMP 2..40 m, 0.1 <= NECK_FIRST < 0.95, 0 < NECK_EASE, NECK_FIRST + NECK_EASE <= 1');
     return true;
 }
 check(N);
