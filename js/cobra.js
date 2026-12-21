@@ -688,6 +688,26 @@ function loft(g, bone, rings, col) {
         for (let j = 0; j < m; j++) triOut(g, bone, r[j], r[(j + 1) % m], c, col, co);
     }
 }
+// labfix1: the same closed loft written as SKIN (texture coordinates, a tint a number): each face's coordinates are a plane through its dominant axis (a top: x, z; a side: y, z; a front / back: x, y),
+// scaled so one scale plate of the body's texture is `HS.CELL` m across (u: 1 / (cells x CELL) a metre; v: 1 / (CELL x rows x 0.866) a metre, as the tube's own v steps); u stays inside -0.4..0.4 for the
+// head's size (the cream belly band is at u 0.5)
+function loftSkin(g, bone, rings, k, HS, X) {
+    const ku = 1 / (X.cells * HS.CELL), kv = 1 / (HS.CELL * X.rows * 0.866), col = [k, k, k];
+    const face = (a, b, c, from) => {
+        let n = faceN(a, b, c);
+        const d0 = (a[0] + b[0] + c[0]) / 3 - from[0], d1 = (a[1] + b[1] + c[1]) / 3 - from[1], d2 = (a[2] + b[2] + c[2]) / 3 - from[2];
+        if (n[0] * d0 + n[1] * d1 + n[2] * d2 < 0) { const t = b; b = c; c = t; n = faceN(a, b, c); }
+        const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]), top = ay >= ax && ay >= az, side = !top && ax >= az;
+        for (const w of [a, b, c]) vert(g, bone, w, n, col, (top ? w[0] : side ? w[1] : w[0]) * ku, (top ? w[2] : side ? w[2] : w[1]) * kv);
+    };
+    const m = rings[0].length, cen = r => { let x = 0, y = 0, z = 0; for (const p of r) { x += p[0]; y += p[1]; z += p[2]; } return [x / m, y / m, z / m]; };
+    for (let i = 0; i < rings.length - 1; i++) {
+        const a = rings[i], b = rings[i + 1], ca = cen(a), cb = cen(b), c = [(ca[0] + cb[0]) / 2, (ca[1] + cb[1]) / 2, (ca[2] + cb[2]) / 2];
+        for (let j = 0; j < m; j++) { const j2 = (j + 1) % m; face(a[j], a[j2], b[j2], c); face(a[j], b[j2], b[j], c); }
+    }
+    const e = rings.length - 1;
+    for (const [r, o] of [[rings[0], rings[e]], [rings[e], rings[0]]]) { const c = cen(r), co = cen(o); for (let j = 0; j < m; j++) face(r[j], r[(j + 1) % m], c, co); }
+}
 // a cone: its base centred at `b` (inside the body), pointing along `d`, base radius r, length len
 function spike(g, bone, b, d, r, len, sides, col) {
     let dl = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) || 1;
@@ -716,7 +736,7 @@ function ell(g, bone, c, rx, ry, rz, seg, rings, col) {
         if (i < rings - 1) triOut(g, bone, P[i][j], P[i + 1][j2], P[i + 1][j], col, c);
     }
 }
-const append = (dst, src) => { for (let i = 0; i < src.P.length; i++) dst.P.push(src.P[i]); for (let i = 0; i < src.Q.length; i++) dst.Q.push(src.Q[i]); for (let i = 0; i < src.C.length; i++) dst.C.push(src.C[i]); for (let i = 0; i < src.B.length; i++) dst.B.push(src.B[i]); };
+const append = (dst, src) => { if (dst.U && src.U) for (let i = 0; i < src.U.length; i++) dst.U.push(src.U[i]); for (let i = 0; i < src.P.length; i++) dst.P.push(src.P[i]); for (let i = 0; i < src.Q.length; i++) dst.Q.push(src.Q[i]); for (let i = 0; i < src.C.length; i++) dst.C.push(src.C[i]); for (let i = 0; i < src.B.length; i++) dst.B.push(src.B[i]); };
 // the ink hull of a bag's pieces: every vertex pushed out along the average of the face normals at its place (welded by bone and position) by d
 function inflate(src, d) {
     const out = newBag(false), n = src.B.length, map = new Map(), key = i => src.B[i] + '|' + Math.round(src.P[3 * i] * 300) + ',' + Math.round(src.P[3 * i + 1] * 300) + ',' + Math.round(src.P[3 * i + 2] * 300);
@@ -752,6 +772,9 @@ function geometry(s) {
     const C = s.C, n = s.N, RING = C.RING, X = C.TEX, K = C.CLUB, HD = C.HEAD, H = C.HOOD, rr = stream(77);
     const HEAD = n, JAW = n + 1, RIM0 = n + 2;
     const skin = newBag(true), parts = newBag(false), glow = newBag(false), hull = newBag(false);
+    // labfix1: the head's plates as the body's skin (scales and glowing cracks), or flat colour as on main (HEADSKIN.ON false, or ?cobrahead=flat on the page)
+    const HS = C.HEADSKIN, hsOn = HS.ON && !(typeof location !== 'undefined' && /[?&]cobrahead=flat(&|$)/.test(location.search || '')), hs = hsOn ? newBag(true) : null;
+    const hloft = (bone, rings, col, key) => hsOn ? loftSkin(hs, bone, rings, HS.TINT[key], HS, X) : loft(parts, bone, rings, col);
     const cPlate = rgb(PAL.plate), cLight = rgb(PAL.plateLight), cDark = rgb(PAL.plateDark), cBone = rgb(PAL.bone), cBoneD = rgb(PAL.boneDark), cTeeth = rgb(PAL.teeth);
     const cEye = rgb(PAL.eye), cMouth = rgb(PAL.mouth), cCrack = rgb(PAL.crack), cHot = rgb(PAL.crackHot), cInk = rgb(PAL.ink), cClub = rgb(PAL.club);
     // ── the tube: a ring of RING + 1 vertices a node (the last repeats the first for the texture's seam) ──
@@ -779,15 +802,17 @@ function geometry(s) {
     const ST = [[-0.7, 0.95, 0.55, -0.38], [0.2, 1.3, 0.72, -0.42], [1.1, 1.05, 0.66, -0.36], [1.9, 0.72, 0.5, -0.28], [2.6, 0.46, 0.34, -0.2], [3.2, 0.22, 0.16, -0.1]];
     const stat = (z, k) => { const zz = z / sl; let i = 0; while (i < ST.length - 2 && zz > ST[i + 1][0]) i++; const a = ST[i], b = ST[i + 1], q = clamp((zz - a[0]) / (b[0] - a[0]), 0, 1); return lerp(a[k], b[k], q) * (k === 1 ? sw : sh); };
     const ring8 = (z, hw, top, bot) => { const hh = top - bot, m = a => bot + a * hh; return [[hw * 0.62, top, z], [hw, m(0.58), z], [hw * 0.82, m(0.14), z], [hw * 0.4, bot, z], [-hw * 0.4, bot, z], [-hw * 0.82, m(0.14), z], [-hw, m(0.58), z], [-hw * 0.62, top, z]]; };
-    loft(parts, HEAD, ST.map(q => ring8(q[0] * sl, q[1] * sw, q[2] * sh, q[3] * sh)), cPlate);
+    const skull = ST.map(q => ring8(q[0] * sl, q[1] * sw, q[2] * sh, q[3] * sh));
+    hloft(HEAD, skull, cPlate, 'skull');
     const crown = [];                                                                    // the pale crown plate down the top
-    for (const z of [-0.5, 0.4, 1.3, 2.0, 2.55]) { const w = stat(z, 1) * 0.5, y = stat(z, 2) - 0.01; crown.push([[-w, y, z], [-w * 0.45, y + 0.13, z], [w * 0.45, y + 0.13, z], [w, y, z]]); }
-    loft(parts, HEAD, crown, cLight);
+    const CROWN_Z = [-0.5, 0.4, 1.3, 2.0, 2.55];                                          // (the crown's stations; the crown ridge below reads them too)
+    for (const z of CROWN_Z) { const w = stat(z, 1) * 0.5, y = stat(z, 2) - 0.01; crown.push([[-w, y, z], [-w * 0.45, y + 0.13, z], [w * 0.45, y + 0.13, z], [w, y, z]]); }
+    hloft(HEAD, crown, cLight, 'crown');
+    const BROW = [[0.0, 0.25, 1.28, 0.9, 0.42], [1.0, 0.3, 1.05, 0.8, 0.36], [1.9, 0.25, 0.8, 0.56, 0.2]];            // the brow ridge: z, x in, x out, y top, y bottom: sloping down to the snout and out
     for (const sg of [-1, 1]) {
-        const brow = [[0.0, 0.25, 1.28, 0.9, 0.42], [1.0, 0.3, 1.05, 0.8, 0.36], [1.9, 0.25, 0.8, 0.56, 0.2]];            // the brow ridge: z, x in, x out, y top, y bottom: sloping down to the snout and out
-        loft(parts, HEAD, brow.map(([z, xi, xo, yt, yb]) => [[sg * xi, yt, z], [sg * xo, yt - 0.2, z], [sg * xo, yb, z], [sg * xi, yb + 0.14, z]]), cBoneD);
+        hloft(HEAD, BROW.map(([z, xi, xo, yt, yb]) => [[sg * xi, yt, z], [sg * xo, yt - 0.2, z], [sg * xo, yb, z], [sg * xi, yb + 0.14, z]]), cBoneD, 'brow');
         const cheek = [[-0.15, 1.0, 1.36, 0.34, -0.34], [0.7, 1.1, 1.42, 0.1, -0.3], [1.5, 0.78, 1.0, 0.0, -0.26]];        // the cheek plate
-        loft(parts, HEAD, cheek.map(([z, xi, xo, yt, yb]) => [[sg * xi, yt, z], [sg * xo, yt - 0.1, z], [sg * (xo - 0.12), yb, z], [sg * (xi - 0.1), yb, z]]), cDark);
+        hloft(HEAD, cheek.map(([z, xi, xo, yt, yb]) => [[sg * xi, yt, z], [sg * xo, yt - 0.1, z], [sg * (xo - 0.12), yb, z], [sg * (xi - 0.1), yb, z]]), cDark, 'cheek');
         ell(glow, HEAD, [sg * 0.94, 0.2, 1.15], 0.2, 0.15, 0.4, 8, 4, cEye);                                              // the eyes
         ell(glow, HEAD, [sg * 0.1, 0.11, HLz - 0.12], 0.06, 0.05, 0.06, 6, 3, cMouth);                                      // the nostrils
         spike(parts, HEAD, [sg * 0.6, 0.5, -0.3], [sg * 0.35, 0.55, -0.75], 0.2, 1.4, 6, cBone);                            // the horns
@@ -804,7 +829,7 @@ function geometry(s) {
     spike(parts, HEAD, [0, 0.62, -0.5], [0, 0.55, -0.83], 0.2, 1.3, 6, cBone);                                          // the crest
     for (let k = 0; k < 3; k++) spike(parts, HEAD, [0, stat(1.5 + 0.45 * k, 2) + 0.12, 1.5 + 0.45 * k], [0, 1, -0.5], 0.09, 0.28, 4, cBoneD);
     const jz = [0.1, 0.8, 1.6, 2.4, 3.0], jw = [0.8, 0.72, 0.5, 0.3, 0.14], jt = [0.42, 0.46, 0.36, 0.26, 0.16];           // the lower jaw: a tapering wedge under the head's own underside
-    loft(parts, JAW, jz.map((z, k) => { const top = stat(z, 3) + 0.02; return [[-jw[k], top, z], [jw[k], top, z], [jw[k] * 0.74, top - jt[k], z], [-jw[k] * 0.74, top - jt[k], z]]; }), cDark);
+    hloft(JAW, jz.map((z, k) => { const top = stat(z, 3) + 0.02; return [[-jw[k], top, z], [jw[k], top, z], [jw[k] * 0.74, top - jt[k], z], [-jw[k] * 0.74, top - jt[k], z]]; }), cDark, 'jaw');
     quad(glow, HEAD, [-stat(0.3, 1) * 0.4, stat(0.3, 3) - 0.01, 0.3], [stat(0.3, 1) * 0.4, stat(0.3, 3) - 0.01, 0.3], [stat(3.15, 1) * 0.4, stat(3.15, 3) - 0.01, 3.15], [-stat(3.15, 1) * 0.4, stat(3.15, 3) - 0.01, 3.15], cMouth);   // the palate and the jaw's floor: the mouth's glow
     quad(glow, JAW, [-jw[0] * 0.6, stat(0.2, 3) - 0.03, 0.2], [-jw[4] * 0.6, stat(2.9, 3) - 0.03, 2.9], [jw[4] * 0.6, stat(2.9, 3) - 0.03, 2.9], [jw[0] * 0.6, stat(0.2, 3) - 0.03, 0.2], cMouth);
     // ── the dorsal ridge, the flanks' spikes ──
@@ -886,8 +911,57 @@ function geometry(s) {
     }
     for (const e of [SK_EYE, mir(SK_EYE)]) { fill(toP(e), cMid, 0.13, 1); fill(toP(e), cCore, 0.16, 0.5); }                  // the eyes and the nose filled
     fill(toP(SK_NOSE), cMid, 0.13, 1); fill(toP(SK_NOSE), cCore, 0.16, 0.45);
+    // ── labfix1: the crown ridge: glowing cracks down the skull between the brows, three layers (a halo, the orange line, a hot core) as the hood's marking, each a flat strip hugging the head's top (the
+    //    crown plate or the skull's own top, whichever is higher there) so it follows the head's bone and the jaw's hinge never moves it ──
+    if (hsOn) {
+        const lerpAt = (zs, f, z) => { let i = 0; while (i < zs.length - 2 && z > zs[i + 1]) i++; return [i, clamp((z - zs[i]) / (zs[i + 1] - zs[i]), 0, 1)]; };
+        const skullY = (x, z) => {                                                       // the top of the loft's ring at z (linear between the stations), at x across
+            const [i, q] = lerpAt(ST.map(a => a[0] * sl), null, z), a = skull[i], b = skull[i + 1], P = j => [lerp(a[j][0], b[j][0], q), lerp(a[j][1], b[j][1], q)];
+            const t0 = P(7), t1 = P(0), s1 = P(1), s7 = P(6), ax = Math.abs(x);
+            if (ax <= t1[0]) return t1[1];
+            const e = x > 0 ? s1 : s7, f = clamp((ax - t1[0]) / Math.max(1e-6, Math.abs(e[0]) - t1[0]), 0, 1);
+            return lerp(t1[1], e[1], f);
+        };
+        const crownZ = CROWN_Z;
+        const crownY = (x, z) => {                                                       // the crown plate's top at (x, z), or -Infinity outside it
+            if (z < crownZ[0] || z > crownZ[crownZ.length - 1]) return -Infinity;
+            const [i, q] = lerpAt(crownZ, null, z), w = lerp(crown[i][3][0], crown[i + 1][3][0], q), y0 = lerp(crown[i][0][1], crown[i + 1][0][1], q), y1 = lerp(crown[i][1][1], crown[i + 1][1][1], q);
+            const ax = Math.abs(x); if (ax > w) return -Infinity;
+            return ax <= w * 0.45 ? y1 : lerp(y1, y0, (ax - w * 0.45) / (w * 0.55));
+        };
+        const browZ = BROW.map(r => r[0]), browP = BROW.map(r => [r[1], r[2], r[3]]);         // (the brow ridge's stations: x in, x out, y top)
+        const browY = (x, z) => {                                                          // the brow ridge's top at (x, z), or -Infinity beside / past it
+            if (z < browZ[0] || z > browZ[2]) return -Infinity;
+            const [i, q] = lerpAt(browZ, null, z), xi = lerp(browP[i][0], browP[i + 1][0], q), xo = lerp(browP[i][1], browP[i + 1][1], q), yt = lerp(browP[i][2], browP[i + 1][2], q), ax = Math.abs(x);
+            return ax < xi || ax > xo ? -Infinity : yt - 0.2 * (ax - xi) / (xo - xi);
+        };
+        const topY = (x, z) => Math.max(skullY(x, z), crownY(x, z), browY(x, z));
+        const strip = (line, wd, col, lift) => {
+            const P = [];
+            for (let k = 0; k < line.length - 1; k++) {
+                const a = line[k], b = line[k + 1], q = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25));
+                for (let j = 0; j < q; j++) P.push([lerp(a[0], b[0], j / q), lerp(a[1], b[1], j / q)]);
+            }
+            P.push(line[line.length - 1]);
+            const Lf = [], Rt = [];
+            for (let k = 0; k < P.length; k++) {
+                const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], tx = b[0] - a[0], tz = b[1] - a[1], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl * wd / 2, nz = tx / tl * wd / 2;
+                const l = [P[k][0] + nx, P[k][1] + nz], r = [P[k][0] - nx, P[k][1] - nz];
+                Lf.push([l[0], topY(l[0], l[1]) + lift, l[1]]); Rt.push([r[0], topY(r[0], r[1]) + lift, r[1]]);
+            }
+            const up = (a, b, c) => { const nn = faceN(a, b, c); if (nn[1] < 0) tri(glow, HEAD, a, c, b, col); else tri(glow, HEAD, a, b, c, col); };
+            for (let k = 0; k < P.length - 1; k++) { up(Lf[k], Rt[k], Rt[k + 1]); up(Lf[k], Rt[k + 1], Lf[k + 1]); }
+        };
+        for (const [wd, key, lift] of HS.RIDGE.layers) {
+            const col = rgb(PAL[key]);
+            strip(HS.RIDGE.main, wd, col, lift);
+            for (const br of HS.RIDGE.side) strip(br, wd * 0.8, col, lift);
+            for (const br of HS.RIDGE.side) strip(br.map(p => [-p[0], p[1]]), wd * 0.8, col, lift);      // (the branches on both sides, so the ridge is mirrored)
+        }
+    }
     // ── the ink: the tube's hull is made; the pieces' own ──
     append(hull, inflate(parts, 0.045));
+    if (hsOn) { append(skin, hs); append(hull, inflate(hs, 0.045)); }
     return { skin, parts, glow, hull, RIM0 };
 }
 const geoFrom = (g, colour, uv) => {
@@ -1056,7 +1130,7 @@ function measure(s) {
 }
 
 Object.assign(core, { crossing, links, bend, anchors, facts });
-const api = { N, core, hoodEase, rig, build, pose, poseTrail, follow, refresh, bound, anchors, facts, measure, dispose, crossing, links, bend, textures, anim: animCore, SEGS, DEF, PARTS: N.PARTS, CONDITIONS: N.CONDITIONS };
+const api = { N, core, hoodEase, geometry, rig, build, pose, poseTrail, follow, refresh, bound, anchors, facts, measure, dispose, crossing, links, bend, textures, anim: animCore, SEGS, DEF, PARTS: N.PARTS, CONDITIONS: N.CONDITIONS };
 if (typeof window !== 'undefined') window.Cobra = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

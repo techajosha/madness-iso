@@ -76,6 +76,22 @@ const N = {
         belly: 0xcdc09f, bellyEdge: 0x8d8167, bone: 0xa3947b, boneDark: 0x6d6352, club: 0x6b4a40, clubDark: 0x4a322c, teeth: 0xf1ead8,
         crack: 0xff7a14, crackHot: 0xffc44a, markCore: 0xffa23a, markHalo: 0x8e3a0c, eye: 0xffb23a, mouth: 0xff6a12, ink: 0x221c1a,
     },
+    // labfix1 (2026-12-22; the planner's LAB review: "the head is flat grey next to a glowing body"): the head's plates are made of the BODY'S OWN skin (the scale texture and the glowing crack map, the same
+    // material that pulses with the body), not flat vertex colour: the skull, crown, brows, cheeks and the jaw go into the `cobra-skin` mesh with planar texture coordinates (by each face's dominant axis:
+    // top = x,z; a side = y,z; front / back = x,y; the u range stays inside -0.4..0.4 of the texture so no face lands on the cream belly band at u 0.5), tinted by `TINT` (a multiple of the plate
+    // colour, so the crown stays paler, the brows bone-grey and the cheeks and jaw darker as before), and a crown ridge of glowing cracks (a halo, the orange line, a hot core: the hood marking's
+    // three layers) runs from the brow back along the skull between the horns. `ON: false` is the flat head of main (the plates in `cobra-parts`); `?cobrahead=flat` does it for one page.
+    HEADSKIN: {
+        ON: true,
+        CELL: 0.6,                // m: a scale plate across on the head (the body's is TEX.circ / TEX.cells = 0.75: the head is small, so its plates are a little smaller)
+        TINT: { skull: 1.0, crown: 1.3, brow: 1.4, cheek: 0.75, jaw: 0.75 },   // × the texture's plate colour, by piece (the old flat colours were PAL.plate × 1, plateLight, boneDark, plateDark)
+        // the crown ridge: crack lines on the skull's top between the brows: [x, z] points of the head's frame (z ahead of the joint, x across), jagged on purpose; each layer = [width m, colour key of PAL, lift m]
+        RIDGE: {
+            main: [[0, -0.2], [0.14, 0.15], [-0.1, 0.55], [0.12, 0.95], [-0.08, 1.35], [0.1, 1.75], [0, 2.2], [0.05, 2.5]],
+            side: [[[0.12, 0.95], [0.42, 1.12], [0.55, 1.45]], [[-0.1, 0.55], [-0.38, 0.72], [-0.5, 1.02]], [[0.1, 1.75], [0.3, 1.95], [0.36, 2.15]], [[-0.08, 1.35], [-0.34, 1.55]]],
+            layers: [[0.2, 'markHalo', 0.06], [0.1, 'crack', 0.09], [0.04, 'markCore', 0.12]],
+        },
+    },
     PULSE: { per: 3.4, lo: 0.62, hi: 1.0 },       // the glow's slow pulse: period (s), the emissive's low and high
     TEX: { size: 512, circ: 6, cells: 8, rows: 6, belly: 0.085, bars: 8, cracks: 0.36, seed: 0xc0b7a },   // the scale texture: pixels, the ring it covers (m), hex cells across it and rows in a repeat (the repeat is rows x 0.866 x circ / cells m long), the belly band half-width (of the ring), cross bars a repeat, the share of cell edges that glow, its seed
     // ── the weak spots (names and shape only, the shape p3monster-config.js's IMUGI.PARTS reads; no tuning: dmg / effect / reach are placeholders for a later job) ──
@@ -132,6 +148,13 @@ function check(c) {
     if (!(c.HOOD_REST >= 0 && c.HOOD_REST <= 0.12 && c.HOOD_BREATH.a >= 0 && c.HOOD_BREATH.a <= 0.06 && c.HOOD_BREATH.per > 0 && c.HOOD_REST + c.HOOD_BREATH.a <= 0.12)) fail('HOOD_REST 0..0.12 and HOOD_BREATH.a <= 0.06 (the calm hood stays folded: its breath never opens it past 0.12)');
     if (!(c.HOOD_BLEND >= 0.3 && c.HOOD_BLEND <= 0.5)) fail('HOOD_BLEND 0.3..0.5 s (folded <-> flared)');
     if (!(c.ANIM.flare.rise >= 0.3 && c.ANIM.flare.rise <= 0.5 && c.ANIM.flare.fall >= 0.3 && c.ANIM.flare.fall <= 0.5)) fail('ANIM.flare rise and fall 0.3..0.5 s');
+    // labfix1: the head's skin (HEADSKIN): a plate size under the body's, a tint a number a piece, a ridge of points and three layers naming palette colours
+    const HS = c.HEADSKIN;
+    if (!(HS && typeof HS.ON === 'boolean' && HS.CELL >= 0.2 && HS.CELL <= 1.5)) fail('HEADSKIN: ON (bool), CELL 0.2..1.5 m');
+    for (const k of ['skull', 'crown', 'brow', 'cheek', 'jaw']) if (!(HS.TINT[k] >= 0.3 && HS.TINT[k] <= 2)) fail('HEADSKIN.TINT.' + k + ' 0.3..2');
+    const pt = q => Array.isArray(q) && q.length === 2 && isNum(q[0]) && isNum(q[1]) && Math.abs(q[0]) < c.HEAD.W / 2 && q[1] > -1 && q[1] < c.HEAD.L;
+    if (!(HS.RIDGE.main.length >= 2 && HS.RIDGE.main.every(pt) && HS.RIDGE.side.every(l => Array.isArray(l) && l.length >= 2 && l.every(pt)))) fail('HEADSKIN.RIDGE: main and side lines are [x, z] points on the head (|x| under half its width, z within its length)');
+    if (!(HS.RIDGE.layers.length >= 1 && HS.RIDGE.layers.every(l => Array.isArray(l) && l.length === 3 && l[0] > 0 && l[0] < 0.6 && c.PAL[l[1]] !== undefined && l[2] >= 0.02 && l[2] <= 0.3))) fail('HEADSKIN.RIDGE.layers: [width m (0..0.6), a PAL key, lift m (0.02..0.3)]');
     for (const k in c.PAL) if (!(Number.isInteger(c.PAL[k]) && c.PAL[k] >= 0 && c.PAL[k] <= 0xffffff)) fail('PAL.' + k + ' is a 24-bit colour');
     if (!(c.PULSE.per > 0 && c.PULSE.lo > 0 && c.PULSE.lo <= c.PULSE.hi)) fail('PULSE: per > 0, 0 < lo <= hi');
     const T = c.TEX;
