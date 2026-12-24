@@ -27,6 +27,17 @@
                font: inherit; font-weight: bold; font-size: 13px; letter-spacing: .2em; color: #f2ead8; background: #14141a; border: 0; cursor: pointer; opacity: .85; }
   #ink-reset.on { display: block; }
   #ink-reset:active { background: #c8402a; }
+  /* inkarena2 (the dusk look, only with the body class InkEnv puts on): the HUD text was written for a cream floor (dark ink, paper glow); on the dusk floor it is cream with an ink glow; panels and cards keep their paper */
+  body.inkenv #ink-debug { color: #f2ead8; }
+  body.inkenv #inkflow .if-hud, body.inkenv #inkflow .if-banner, body.inkenv #inkflow .if-hint { color: #f2ead8; text-shadow: 0 0 6px rgba(10,8,22,.95), 0 0 2px rgba(10,8,22,.95), 0 1px 1px rgba(10,8,22,.9); }
+  body.inkenv .idu-hint, body.inkenv .idg-hint, body.inkenv .idu-fin-tap, body.inkenv .idu-counter { color: #f2ead8 !important; text-shadow: 0 0 6px rgba(10,8,22,.95), 0 0 2px rgba(10,8,22,.95), 0 1px 1px rgba(10,8,22,.9) !important; }
+  body.inkenv .idu-label, body.inkenv .idu-ilabel { color: #d6cfe8 !important; opacity: .9 !important; text-shadow: 0 0 4px rgba(10,8,22,.95), 0 1px 1px rgba(10,8,22,.9); }
+  body.inkenv .idu-trough, body.inkenv .idu-itrough, body.inkenv .idu-foe-hp, body.inkenv .idu-foe-pst { background: rgba(242,234,216,.16) !important; border-color: rgba(242,234,216,.7) !important; }
+  body.inkenv .idu-ifill, body.inkenv .idu-foe-hp > div { background: #cfc6ea !important; }
+  body.inkenv #inkflow .if-best { color: #b7b0cc; }
+  body.inkenv #inkflow .if-hint small { color: #cbc4de; }
+  body.inkenv #inkflow .if-banner.clear { color: #ff5236; }
+  body.inkenv #inkflow .if-combo { color: #ff5236; text-shadow: 0 0 6px rgba(10,8,22,.95), 0 0 2px rgba(10,8,22,.95); }
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
@@ -39,8 +50,8 @@
 <script src="js/lib/three.min.js"></script>
 <script>if (!window.THREE) document.getElementById('err').style.display = 'grid';</script>
 
-<script>window.__BUILD = "ink 90459f00"; window.__INKSFX = "sfxi.2a57e0e6b5.js";</script>
-<script src="ink.f1b5037b94.js"></script>
+<script>window.__BUILD = "ink ea87c756"; window.__INKSFX = "sfxi.2a57e0e6b5.js";</script>
+<script src="ink.9bb68d114b.js"></script>
 <script>Ink.boot();</script>
 </body>
 </html>
