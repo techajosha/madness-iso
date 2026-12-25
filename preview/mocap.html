@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mixamo clips: first look (DEV) preview</title>
+<link rel="icon" href="data:,">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ece8df; font-family: 'Courier New', monospace; color: #1d2a30; touch-action: manipulation; }
+  #gl { position: fixed; left: 0; top: 0; display: block; width: 100%; height: 100%; }
+  #top, #bottom { position: fixed; left: 0; right: 0; z-index: 5; background: rgba(236, 232, 223, 0.86); }
+  #top { top: 0; padding: 4px 8px 2px; border-bottom: 1px solid #c2cbd3; }
+  #bottom { bottom: 0; padding: 4px 8px 3px; border-top: 1px solid #c2cbd3; }
+  .row { display: flex; align-items: center; gap: 6px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .row::-webkit-scrollbar { display: none; }
+  #head { display: flex; align-items: center; gap: 10px; }
+  #title { font-weight: bold; letter-spacing: 1px; font-size: 13px; flex: none; }
+  #groups { flex: 1; }
+  button { font: inherit; font-size: 12px; letter-spacing: 1px; color: #1d2a30; background: #f6f3ec; border: 1px solid #8fa6ad; border-radius: 3px; padding: 0 10px; min-height: 44px; min-width: 44px; flex: none; cursor: pointer; }
+  button.tab { font-weight: bold; }
+  button.clip { background: #fbf9f4; }
+  button.on, button.clip.on { background: #3f9a96; color: #fff; border-color: #264a52; }
+  #ctl { gap: 6px; }
+  #ctl .sl { display: flex; align-items: center; gap: 6px; flex: none; }
+  #ts { width: 130px; height: 44px; flex: none; }
+  #tsl { font-size: 11px; min-width: 120px; }
+  .lbl { position: fixed; z-index: 4; font-size: 11px; font-weight: bold; letter-spacing: 1px; background: rgba(246, 243, 236, 0.85); padding: 2px 6px; border-radius: 3px; pointer-events: none; }
+  #divider { position: fixed; z-index: 3; left: 50%; top: 0; bottom: 0; width: 1px; background: #8fa6ad; opacity: 0.6; pointer-events: none; }
+  #card { position: fixed; z-index: 4; left: 8px; right: 8px; font-size: 11px; line-height: 1.35; background: rgba(246, 243, 236, 0.9); border: 1px solid #c2cbd3; padding: 4px 8px; border-radius: 3px; max-height: 38vh; overflow-y: auto; }
+  #card .id { color: #5d7a82; margin-left: 6px; }
+  #lic { font-size: 9px; color: #5d7a82; padding-top: 1px; white-space: nowrap; }
+  body.ready #gl { visibility: visible; }
+  @media (max-height: 520px) {
+    #title { display: none; }
+    #card { display: none; }
+    #card.open { display: block; }
+    button { font-size: 11px; padding: 0 7px; letter-spacing: 0.5px; }
+    #ts { width: 84px; }
+    #tsl { min-width: 74px; }
+    .lbl { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="divider"></div>
+<div id="top">
+  <div id="head"><span id="title"></span><div id="groups" class="row"></div></div>
+  <div id="clips" class="row"></div>
+</div>
+<div class="lbl" id="lblL" style="left:8px;top:96px"></div>
+<div class="lbl" id="lblR" style="left:50%;margin-left:8px;top:96px"></div>
+<div id="card" style="bottom:98px"></div>
+<div id="bottom">
+  <div id="ctl" class="row">
+    <button id="play"></button><button id="step"></button><button id="slow"></button><button id="restart"></button>
+    <span class="sl"><input id="ts" type="range" min="0.4" max="3" step="0.05" value="1"><span id="tsl"></span><button id="tsr"></button></span>
+    <button id="travel"></button>
+    <span id="views" class="row"></span>
+    <button id="help"></button>
+  </div>
+  <div id="lic"></div>
+</div>
+<script>window.__MOCAPLOOK_PAGE = true;</script>
+<script src="js/lib/three.min.js"></script>
+<script>window.__PREVIEW = "ab3eb975 · 2026-12-25 19:32";</script>
+<script src="mocap.5b593cf61e.js"></script>
+</body>
+</html>
