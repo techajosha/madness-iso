@@ -27,7 +27,9 @@
   #ts { width: 130px; height: 44px; flex: none; }
   #tsl { font-size: 11px; min-width: 120px; }
   .lbl { position: fixed; z-index: 4; font-size: 11px; font-weight: bold; letter-spacing: 1px; background: rgba(246, 243, 236, 0.85); padding: 2px 6px; border-radius: 3px; pointer-events: none; }
-  #divider { position: fixed; z-index: 3; left: 50%; top: 0; bottom: 0; width: 1px; background: #8fa6ad; opacity: 0.6; pointer-events: none; }
+  .divider { position: fixed; z-index: 3; background: #8fa6ad; opacity: 0.6; pointer-events: none; }   /* mocaplook2: one between each two pads, placed by layout() */
+  #tog { display: flex; gap: 6px; flex: none; }
+  #tog button.on { background: #3f9a96; color: #fff; border-color: #264a52; }
   #card { position: fixed; z-index: 4; left: 8px; right: 8px; font-size: 11px; line-height: 1.35; background: rgba(246, 243, 236, 0.9); border: 1px solid #c2cbd3; padding: 4px 8px; border-radius: 3px; max-height: 38vh; overflow-y: auto; }
   #card .id { color: #5d7a82; margin-left: 6px; }
   #lic { font-size: 9px; color: #5d7a82; padding-top: 1px; white-space: nowrap; }
@@ -45,13 +47,14 @@
 </head>
 <body>
 
-<div id="divider"></div>
+<div class="divider" id="divA"></div><div class="divider" id="divB"></div>
 <div id="top">
-  <div id="head"><span id="title"></span><div id="groups" class="row"></div></div>
+  <div id="head"><span id="title"></span><div id="groups" class="row"></div><span id="tog"><button id="bodyb"></button><button id="cloth"></button></span></div>
   <div id="clips" class="row"></div>
 </div>
 <div class="lbl" id="lblL" style="left:8px;top:96px"></div>
-<div class="lbl" id="lblR" style="left:50%;margin-left:8px;top:96px"></div>
+<div class="lbl" id="lblM" style="left:34%;top:96px"></div>
+<div class="lbl" id="lblR" style="left:67%;top:96px"></div>
 <div id="card" style="bottom:98px"></div>
 <div id="bottom">
   <div id="ctl" class="row">
@@ -65,7 +68,7 @@
 </div>
 <script>window.__MOCAPLOOK_PAGE = true;</script>
 <script src="js/lib/three.min.js"></script>
-<script>window.__PREVIEW = "9976867b · 2026-12-25 21:36";</script>
-<script src="mocap.b784ff3aa5.js"></script>
+<script>window.__PREVIEW = "96e7596b · 2026-12-26 07:56";</script>
+<script src="mocap.56bf0e4a47.js"></script>
 </body>
 </html>
